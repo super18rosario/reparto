@@ -231,7 +231,12 @@ const failLine=o=>{const f=failsOf(o);if(!f.length)return'';const l=f[f.length-1
 const waitTag=o=>{if(!o.created)return'';const old=o.created<todayStart();return`<div><span class="wt">🕒 pronto ${old?fmtDay(o.created)+' ':''}${hhmm(o.created)}</span></div>`};
 const twoTimes=o=>{if(!o.created||!o.doneAt)return'';const d=dayStr(o.created)!==dayStr(o.doneAt)?fmtDay(o.created)+' ':'';
   return`<div><span class="wt">🕒 pronto ${d}${hhmm(o.created)} → ${o.status==='entregado'?'✅ entregado':'⚠️ no entregado'} ${hhmm(o.doneAt)}</span></div>`};
-const msg=o=>(o.hora||o.note)?`<div class="d2">${o.hora?'🕐 '+esc(o.hora)+(o.note?' · ':''):''}${o.note?'📝 '+esc(o.note):''}</div>`:'';
+function parseImp(v){let t=String(v??'').replace(/[$\s]/g,'').replace(/^U\$?S?/i,'');if(!t)return null;
+  if(t.includes(',')&&t.includes('.'))t=t.replace(/\./g,'').replace(',','.');else if(t.includes(','))t=t.replace(',','.');else if(/^\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,'');
+  const n=parseFloat(t);return isFinite(n)&&n>=0?Math.round(n*100)/100:null}
+const money=n=>'$ '+Number(n).toLocaleString('es-UY',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2});
+const hasImp=o=>o&&typeof o.importe==='number';
+const msg=o=>(o.hora||o.note||hasImp(o))?`<div class="d2">${hasImp(o)?'<b>💲 '+money(o.importe)+'</b>'+(o.hora||o.note?' · ':''):''}${o.hora?'🕐 '+esc(o.hora)+(o.note?' · ':''):''}${o.note?'📝 '+esc(o.note):''}</div>`:'';
 const ic=o=>o&&o.kind==='retiro'?'📥 ':'';
 const hasLL=p=>p&&typeof p.lat==='number'&&typeof p.lng==='number';
 const fmtLL=p=>hasLL(p)?p.lat.toFixed(6)+', '+p.lng.toFixed(6):'';
@@ -495,8 +500,8 @@ const fd=t=>{const d=new Date(t);return String(d.getDate()).padStart(2,'0')+'/'+
 function buildBackup(){
   const ST={pendiente:'Pendiente',en_reparto:'En camino',entregado:'Entregado',no_entregado:'No entregado'};
   const os=ordersArr().sort((a,b)=>(a.created||0)-(b.created||0));
-  const ped=[['Fecha pedido','Fecha entrega','Estado','Tipo','Cliente','Dirección','Teléfono','Chofer','Hora pedida','Mensaje','Motivo','Prioridad','Latitud','Longitud','Intentos fallidos']]
-    .concat(os.map(o=>[fdt(o.created),fdt(o.doneAt),ST[o.status]||o.status||'',o.kind==='retiro'?'Retiro':'Entrega',o.name||'',o.addr||'',o.tel||'',nm(o.driver)||'',o.hora||'',o.note||'',o.reason||'',o.prio?'Sí':'',hasLL(o)?o.lat:'',hasLL(o)?o.lng:'',failsOf(o).map(f=>fdt(f.at)+' '+(f.driver||'')+': '+(f.reason||'')).join(' | ')]));
+  const ped=[['Fecha pedido','Fecha entrega','Estado','Tipo','Cliente','Dirección','Teléfono','Chofer','Importe','Hora pedida','Mensaje','Motivo','Prioridad','Latitud','Longitud','Intentos fallidos']]
+    .concat(os.map(o=>[fdt(o.created),fdt(o.doneAt),ST[o.status]||o.status||'',o.kind==='retiro'?'Retiro':'Entrega',o.name||'',o.addr||'',o.tel||'',nm(o.driver)||'',hasImp(o)?o.importe:'',o.hora||'',o.note||'',o.reason||'',o.prio?'Sí':'',hasLL(o)?o.lat:'',hasLL(o)?o.lng:'',failsOf(o).map(f=>fdt(f.at)+' '+(f.driver||'')+': '+(f.reason||'')).join(' | ')]));
   const per={};os.filter(o=>o.doneAt&&(o.status==='entregado'||o.status==='no_entregado')).concat(failEvents()).forEach(o=>{const k=dayStr(o.doneAt)+'|'+(nm(o.driver)||'Sin chofer');per[k]=per[k]||[0,0];per[k][o.status==='entregado'?0:1]++});
   const res=[['Día','Chofer','Entregados','No entregados']].concat(Object.keys(per).sort().reverse().map(k=>{const[d,c]=k.split('|'),[y,m,dd]=d.split('-');return[dd+'/'+m+'/'+y,c,per[k][0],per[k][1]]}));
   const cl=[['Nombre','Dirección','Teléfono','Prioridad','Pedidos','Latitud','Longitud']].concat(Object.values(D.clients).sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(c=>[c.name||'',c.addr||'',c.tel||'',c.prio?'Sí':'',c.uses||0,hasLL(c)?c.lat:'',hasLL(c)?c.lng:'']));
@@ -622,11 +627,12 @@ $('ofiLists').onclick=e=>{
 function editMsg(id){const o=D.orders[id];if(!o)return;
   openSheet(`<h3><span>✏️ ${ic(o)}${esc(o.name)}</span><button class="x" data-close>✕</button></h3><p class="cnt">${esc(o.addr||'')}${o.driver?' · 🚚 '+esc(nm(o.driver)):''}</p>
   <label>📝 Mensaje para el chofer</label><textarea id="emN" rows="3" placeholder="Ej: tocar timbre 2 · cobrar en efectivo">${esc(o.note||'')}</textarea>
+  <label>💲 Importe</label><input id="emI" inputmode="decimal" value="${hasImp(o)?String(o.importe).replace('.',','):''}" placeholder="Ej: 1250">
   <label>🕐 Hora</label><input id="emH" value="${esc(o.hora||'')}" placeholder="Ej: 10:30 · antes de las 11">
   <label class="row" style="align-items:center;gap:10px;color:var(--tx);font-size:16px;margin-top:10px"><input type="checkbox" class="chk" id="emP" ${o.prio?'checked':''} style="flex:0 0 26px"> <span>★ Con prioridad</span></label>
   ${(o.status==='pendiente'||o.status==='en_reparto')?`<label>🚚 Chofer</label><select id="emD"><option value="">Pendiente (que lo tome cualquier chofer)</option>${[...new Set([...drivers(),...(o.driver?[nm(o.driver)]:[])])].map(d=>`<option value="${esc(d)}" ${o.status==='en_reparto'&&same(o.driver,d)?'selected':''}>${esc(d)}</option>`).join('')}</select>`:''}
   <button class="pri w" id="emS" style="margin-top:14px">Guardar</button>`);
-  $('emS').onclick=()=>{const cur=D.orders[id];if(!cur){closeSheet();return}let o2={...cur,note:$('emN').value.trim(),hora:$('emH').value.trim(),prio:$('emP').checked,msgAt:Date.now()},t='Guardado ✓';
+  $('emS').onclick=()=>{const cur=D.orders[id];if(!cur){closeSheet();return}let o2={...cur,importe:parseImp($('emI').value),note:$('emN').value.trim(),hora:$('emH').value.trim(),prio:$('emP').checked,msgAt:Date.now()},t='Guardado ✓';
     const sel=$('emD');if(sel&&(cur.status==='pendiente'||cur.status==='en_reparto')){const d=sel.value,curD=cur.status==='en_reparto'?nm(cur.driver):'';
       if(d!==curD){if(d){o2={...o2,status:'en_reparto',driver:d,takenAt:Date.now(),sentByOffice:true,reason:'',doneAt:0};t=`🚚 Pasado a ${d} ✓`}else{o2={...o2,status:'pendiente',driver:'',takenAt:0,sentByOffice:false};t='↩ Volvió a pendientes ✓'}}
       else if(cur.driver&&cur.status==='en_reparto')t=`Mensaje enviado a ${nm(cur.driver)} ✓`}
@@ -639,7 +645,8 @@ let pkTo='',pkKind='entrega';
 let pkAdded=0;
 function pickHtml(){const ds=drivers();if(pkTo&&!ds.includes(pkTo))pkTo='';const more=pkKind!=='entrega'||!!pkTo;
   return `<h3><span>Nuevo pedido</span><button class="x" data-close aria-label="Cerrar">✕</button></h3>
-  <input id="pkS" placeholder="🔍 Buscar cliente (nombre o dirección)" autocomplete="off">
+  <input id="pkImp" inputmode="decimal" placeholder="💲 Importe del pedido (opcional)" autocomplete="off">
+  <input id="pkS" placeholder="🔍 Buscar cliente (nombre o dirección)" autocomplete="off" style="margin-top:8px">
   <details id="pkMore" ${more?'open':''} style="margin-top:8px"><summary style="cursor:pointer;color:var(--blue);font-weight:600;padding:8px 2px">＋ Mensaje, hora, prioridad o mandarlo a un chofer</summary>
   <div class="row"><select id="pkKind"><option value="entrega" ${pkKind==='entrega'?'selected':''}>📦 Entrega</option><option value="retiro" ${pkKind==='retiro'?'selected':''}>📥 Retiro / levantar algo</option></select>
   <select id="pkTo"><option value="">Dejar en pendientes</option>${ds.map(d=>`<option value="${esc(d)}" ${pkTo===d?'selected':''}>🚚 Mandar a ${esc(d)}</option>`).join('')}</select></div>
@@ -650,14 +657,14 @@ function pickHtml(){const ds=drivers();if(pkTo&&!ds.includes(pkTo))pkTo='';const
   <div id="pkL"></div>
   <div class="row" style="margin-top:12px"><button id="pkNew">＋ Cliente nuevo</button><button id="pkOnce">📍 Lugar de una vez</button></div>
   <div class="sbar"><button class="pri w" id="pkDone" data-close>✓ Listo</button></div>`}
-function orderOpts(){return{kind:($('pkKind')&&$('pkKind').value)||'entrega',to:($('pkTo')&&$('pkTo').value)||'',note:($('pkNote')&&$('pkNote').value.trim())||'',hora:($('pkHora')&&$('pkHora').value.trim())||'',prio:!!($('pkPrio')&&$('pkPrio').checked)}}
+function orderOpts(){return{kind:($('pkKind')&&$('pkKind').value)||'entrega',to:($('pkTo')&&$('pkTo').value)||'',note:($('pkNote')&&$('pkNote').value.trim())||'',hora:($('pkHora')&&$('pkHora').value.trim())||'',prio:!!($('pkPrio')&&$('pkPrio').checked),importe:$('pkImp')?parseImp($('pkImp').value):null}}
 function renderPick(){
   const qv=($('pkS').value||'').trim().toLowerCase(),busy=new Set(ordersArr().filter(o=>o.status==='pendiente'||o.status==='en_reparto').map(o=>o.cid));
   const list=Object.entries(D.clients).map(([id,c])=>({id,...c})).filter(c=>!qv||(c.name+' '+(c.addr||'')).toLowerCase().includes(qv)).sort((a,b)=>(b.uses||0)-(a.uses||0)||a.name.localeCompare(b.name));
   $('pkL').innerHTML=list.length?list.map(c=>`<div class="cl" data-pk="${c.id}"><div class="b"><div><b>${c.prio?'<span class="star">★</span> ':''}${esc(c.name)}</b></div><div class="d">${esc(c.addr||'')}${busy.has(c.id)?' · ya tiene un pedido activo':''}</div></div><span style="font-size:22px;color:var(--pri);font-weight:700">＋</span></div>`).join(''):`<p class="cnt" style="padding:14px 4px">${Object.keys(D.clients).length?'No encontré ese cliente.':'Todavía no hay clientes. Cargá el primero 👇'}</p>`;
 }
 function createOrder(base,opts){opts=opts||{};const id=uid(),now=Date.now();
-  put('orders',id,{cid:base.cid||'',name:base.name,addr:base.addr||'',tel:base.tel||'',lat:base.lat??null,lng:base.lng??null,prio:!!base.prio||!!opts.prio,kind:opts.kind||'entrega',note:opts.note||'',hora:opts.hora||'',
+  put('orders',id,{cid:base.cid||'',name:base.name,addr:base.addr||'',tel:base.tel||'',lat:base.lat??null,lng:base.lng??null,prio:!!base.prio||!!opts.prio,kind:opts.kind||'entrega',note:opts.note||'',hora:opts.hora||'',importe:opts.importe??null,
     status:opts.to?'en_reparto':'pendiente',driver:opts.to||'',takenAt:opts.to?now:0,sentByOffice:!!opts.to,created:now,doneAt:0,reason:''});
   toast(opts.to?`🚚 Enviado a ${opts.to} ✓`:'Pedido agregado ✓');return id}
 function newOrder(cid,opts){const c=D.clients[cid];put('clients',cid,{...c,uses:(c.uses||0)+1});return createOrder({cid,...c},opts)}
@@ -665,7 +672,7 @@ $('addOrder').onclick=()=>{pkAdded=0;openSheet(pickHtml());renderPick();$('pkS')
   $('pkKind').onchange=e=>pkKind=e.target.value;$('pkTo').onchange=e=>pkTo=e.target.value;
   setForm({t:'pick'});
   $('pkL').onclick=e=>{const p=e.target.closest('[data-pk]');if(!p)return;const c=D.clients[p.dataset.pk];newOrder(p.dataset.pk,orderOpts());pkAdded++;
-    $('pkNote').value='';$('pkHora').value='';$('pkPrio').checked=false;$('pkS').value='';saveDraft();renderPick();
+    $('pkNote').value='';$('pkHora').value='';$('pkPrio').checked=false;$('pkImp').value='';$('pkS').value='';saveDraft();renderPick();
     $('pkDone').textContent=`✓ Listo · ${pkAdded} ${pkAdded===1?'pedido cargado':'pedidos cargados'}`;$('shp').scrollTop=0;toast(`✓ Pedido para ${c?c.name:''}`)};
   $('pkNew').onclick=()=>clientForm(null,orderOpts());
   $('pkOnce').onclick=()=>onceForm(orderOpts())};
@@ -831,13 +838,30 @@ function stopSheet(id){const o=D.orders[id];
   openSheet(`<h3><span>${ic(o)}${esc(o.name)}</span><button class="x" data-close>✕</button></h3><div class="cnt">${esc(o.addr||'')}${o.tel?' · 📞 '+esc(o.tel):''}</div>${msg(o)}
   <div class="row" style="margin-top:12px"><a class="btn gm" href="${navUrl(o)}" target="_blank" rel="noopener">🧭 Google Maps</a><a class="btn wz" href="${wazeUrl(o)}" target="_blank" rel="noopener">Waze</a></div>
   ${contactBtns(o,etaMin(id))}
+  <button class="w" id="s5" style="margin-top:8px;font-size:17px">💵 Vuelto${hasImp(o)?' · total '+money(o.importe):''}</button>
   <button class="ok w" id="s1" style="margin-top:10px">✅ ${o.kind==='retiro'?'Retirado':'Entregado'}</button><button class="warn w" id="s2" style="margin-top:10px">No pude entregar</button>
   ${hasLL(o)?'':'<button class="w" id="s4" style="margin-top:10px">📍 Estoy en la puerta: guardar ubicación</button><div id="s4m" class="lok"></div>'}
   <button class="ghost w" id="s3" style="margin-top:6px">Devolver a pendientes</button>`);
   if($('s4'))$('s4').onclick=()=>{$('s4m').innerHTML='<span class="cnt">Leyendo GPS…</span>';hereLoc(p=>{const c={lat:p.lat,lng:p.lng};put('orders',id,{...D.orders[id],...c});if(o.cid&&D.clients[o.cid])put('clients',o.cid,{...D.clients[o.cid],...c});$('s4m').innerHTML='<span style="color:var(--ok);font-weight:600">✓ Ubicación guardada para la próxima vez</span>';$('s4').remove()},m=>$('s4m').innerHTML=`<span style="color:#dc2626">${m}</span>`)};
+  $('s5').onclick=()=>vueltoSheet(id);
   $('s1').onclick=()=>{finish(id,'entregado');closeSheet()};$('s2').onclick=()=>failSheet(id,closeSheet);
   $('s3').onclick=()=>{put('orders',id,{...D.orders[id],status:'pendiente',driver:'',takenAt:0});closeSheet();toast('Devuelto a pendientes')};
 }
+function vueltoSheet(id){const o=D.orders[id];if(!o)return;const bills=[100,200,500,1000,2000];
+  openSheet(`<h3><span>💵 Vuelto · ${esc(o.name)}</span><button class="x" data-close aria-label="Cerrar">✕</button></h3>
+  <label>Total del pedido</label><input id="vT" inputmode="decimal" value="${hasImp(o)?String(o.importe).replace('.',','):''}" placeholder="Ej: 1250" style="font-size:22px">
+  <label>¿Con cuánto paga el cliente?</label><input id="vP" inputmode="decimal" placeholder="Ej: 2000" style="font-size:22px">
+  <div class="row" style="margin-top:8px;flex-wrap:wrap">${bills.map(b=>`<button class="sm" data-bill="${b}" style="flex:1 0 18%">$${b}</button>`).join('')}<button class="sm" data-bill="exacto" style="flex:1 0 18%">Justo</button></div>
+  <div id="vR" style="text-align:center;margin:18px 0 6px"></div>
+  <div class="sbar"><button class="pri w" data-close>Listo</button></div>`);
+  const upd=()=>{const t=parseImp($('vT').value),p=parseImp($('vP').value),r=$('vR');
+    if(t==null||p==null){r.innerHTML='<div class="cnt">Escribí el total y con cuánto paga</div>';return}
+    const d=Math.round((p-t)*100)/100;
+    r.innerHTML=d>=0?`<div class="cnt" style="font-weight:600">VUELTO</div><div style="font-size:52px;font-weight:800;color:var(--ok);line-height:1.1">${money(d)}</div>`:`<div class="cnt" style="font-weight:600">FALTA</div><div style="font-size:52px;font-weight:800;color:#dc2626;line-height:1.1">${money(-d)}</div>`};
+  $('vT').oninput=upd;$('vP').oninput=upd;
+  $('shp').querySelectorAll('[data-bill]').forEach(b=>b.onclick=()=>{const v=b.dataset.bill;if(v==='exacto')$('vP').value=$('vT').value;else{const cur=parseImp($('vP').value)||0;$('vP').value=String(cur+Number(v))}upd()});
+  $('vT').onchange=()=>{const t=parseImp($('vT').value),c=D.orders[id];if(c&&t!=null&&t!==c.importe)put('orders',id,{...c,importe:t})};
+  upd();setTimeout(()=>$(hasImp(o)?'vP':'vT').focus(),80)}
 function finish(id,status,reason){const o=D.orders[id];if(!o)return;
   if(status==='no_entregado'){put('orders',id,{...o,status:'pendiente',driver:'',takenAt:0,sentByOffice:false,reason:'',doneAt:0,intentos:[...failsOf(o),{driver:nm(o.driver)||me,reason:reason||'',at:Date.now()}]});toast('⚠️ Anotado. Vuelve a pendientes para otro intento',3500);return}
   put('orders',id,{...o,status,reason:reason||'',doneAt:Date.now()});toast('✅ Entregado')}
@@ -857,8 +881,9 @@ function renderDrv(){
     $('drvBtns').innerHTML=(back?`<a class="btn gm" href="${navUrl(depot())}" target="_blank" rel="noopener">🧭 Volver al local</a>`:'')+`<button id="drvEnd">Cerrar</button>`;
     $('drvEnd').onclick=()=>{$('drv').classList.remove('on');render()};return}
   const o=list[0],tl=timeline(list);
-  $('drvCard').innerHTML=`<div class="k">${o.kind==='retiro'?'PRÓXIMO RETIRO':'PRÓXIMA ENTREGA'} · aprox. ${clock(tl.eta[o.id])}</div>${o.prio?'<div class="k" style="color:#d97706">★ PRIORIDAD</div>':''}${o.hora?`<div class="nt" style="background:#dbeafe;color:#1e3a8a">🕐 ${esc(o.hora)}</div>`:''}<div class="nm">${ic(o)}${esc(o.name)}</div>${o.addr?`<div class="ad">${esc(o.addr)}</div>`:''}${o.note?`<div class="nt">📝 ${esc(o.note)}</div>`:''}${o.tel?`<div class="ad">📞 ${esc(o.tel)}</div>`:''}${list[1]?`<div class="k" style="margin-top:14px">Después: ${esc(list[1].name)}</div>`:''}`;
-  $('drvBtns').innerHTML=`<div class="row"><a class="btn gm" href="${navUrl(o)}" target="_blank" rel="noopener">🧭 Ir</a><a class="btn wz" href="${wazeUrl(o)}" target="_blank" rel="noopener" style="flex:0 0 30%">Waze</a></div>${contactBtns(o,tl.eta[o.id])}<button class="ok" id="dOk">✅ ${o.kind==='retiro'?'Retirado':'Entregado'}</button><button class="warn sm" id="dNo" style="padding:12px;font-size:16px">No pude entregar</button>`;
+  $('drvCard').innerHTML=`<div class="k">${o.kind==='retiro'?'PRÓXIMO RETIRO':'PRÓXIMA ENTREGA'} · aprox. ${clock(tl.eta[o.id])}</div>${o.prio?'<div class="k" style="color:#d97706">★ PRIORIDAD</div>':''}${o.hora?`<div class="nt" style="background:#dbeafe;color:#1e3a8a">🕐 ${esc(o.hora)}</div>`:''}<div class="nm">${ic(o)}${esc(o.name)}</div>${hasImp(o)?`<div class="ad" style="font-weight:800;color:var(--ok)">💲 ${money(o.importe)}</div>`:''}${o.addr?`<div class="ad">${esc(o.addr)}</div>`:''}${o.note?`<div class="nt">📝 ${esc(o.note)}</div>`:''}${o.tel?`<div class="ad">📞 ${esc(o.tel)}</div>`:''}${list[1]?`<div class="k" style="margin-top:14px">Después: ${esc(list[1].name)}</div>`:''}`;
+  $('drvBtns').innerHTML=`<div class="row"><a class="btn gm" href="${navUrl(o)}" target="_blank" rel="noopener">🧭 Ir</a><a class="btn wz" href="${wazeUrl(o)}" target="_blank" rel="noopener" style="flex:0 0 30%">Waze</a></div>${contactBtns(o,tl.eta[o.id])}<button id="dV" style="font-size:18px">💵 Vuelto</button><button class="ok" id="dOk">✅ ${o.kind==='retiro'?'Retirado':'Entregado'}</button><button class="warn sm" id="dNo" style="padding:12px;font-size:16px">No pude entregar</button>`;
+  $('dV').onclick=()=>vueltoSheet(o.id);
   $('dOk').onclick=()=>{finish(o.id,'entregado');renderDrv()};
   $('dNo').onclick=()=>failSheet(o.id);
 }
