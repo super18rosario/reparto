@@ -465,7 +465,7 @@ function renderDin(){
   const [y,m,d]=dinDay.split('-').map(Number),lbl=dinDay===today?'Hoy':fd(new Date(y,m-1,d).getTime());
   const del=ordersArr().filter(o=>o.status==='entregado'&&o.doneAt&&dayStr(o.doneAt)===dinDay).sort((a,b)=>a.doneAt-b.doneAt);
   const sum=a=>a.reduce((t,o)=>t+(hasImp(o)?o.importe:0),0),by=k=>del.filter(o=>(o.pago||'')===k);
-  const allR=Object.entries(D.rendiciones||{}).map(([id,r])=>({id,...r})).filter(r=>r.day===dinDay).sort((a,b)=>a.at-b.at),rends=allR.filter(r=>r.tipo!=='fondo'),fondos=allR.filter(r=>r.tipo==='fondo');
+  let allR=Object.entries(D.rendiciones||{}).map(([id,r])=>({id,...r})).filter(r=>r.day===dinDay).sort((a,b)=>a.at-b.at),rends=allR.filter(r=>!r.tipo),fondos=allR.filter(r=>r.tipo==='fondo'),caja=(D.rendiciones||{})['caja-'+dinDay];allR=allR.filter(r=>r.tipo!=='caja');
   const drv=[...new Set(del.map(o=>nm(o.driver)).concat(allR.map(r=>r.driver)))].filter(Boolean);
   const line=(k,v,b)=>`<div class="it"><div class="b">${k}</div><b style="${b||''}">${v}</b></div>`;
   let h=`<div class="card"><div class="ch"><b>💰 Dinero del reparto</b><span class="cnt">${lbl}</span></div>
@@ -473,6 +473,10 @@ function renderDin(){
   ${line(`<b>Total entregado</b> <span class="cnt">(${del.length} pedidos)</span>`,money(sum(del)),'font-size:20px')}
   ${line(PAGOS.efectivo,money(sum(by('efectivo'))),'color:var(--ok)')}${line(PAGOS.transferencia,money(sum(by('transferencia'))))}${line(PAGOS.cuenta,money(sum(by('cuenta'))),'color:#d97706')}${line(PAGOS.pos,money(sum(by('pos'))))}
   ${by('').length?line('⚠️ Sin forma de pago',`${by('').length} · ${money(sum(by('')))}`,'color:#dc2626'):''}${del.filter(o=>!hasImp(o)).length?line('⚠️ Sin importe',`${del.filter(o=>!hasImp(o)).length} ${del.filter(o=>!hasImp(o)).length===1?'pedido':'pedidos'}`,'color:#dc2626'):''}</div>`;
+  {const ini=caja?(+caja.monto||0):0,out=ordersArr().filter(o=>vueltoOf(o)&&((o.status==='entregado'&&o.doneAt&&dayStr(o.doneAt)===dinDay)||(dinDay===today&&o.status==='en_reparto'))).reduce((t,o)=>t+vueltoOf(o),0),inn=del.reduce((t,o)=>t+(o.rendidoAt?(+o.rendidoMonto||0):0),0),tot=Math.round((ini-out+inn)*100)/100;
+  h+=`<div class="card"><div class="ch"><b>🗃️ Caja del reparto</b><button class="sm ${caja?'ghost':'pri'}" id="cajaIni">${caja?'✏️ Plata inicial':'Poner plata inicial'}</button></div>
+  ${line('Plata inicial',caja?money(ini):'<span class="cnt">sin poner</span>')}${out?line('− Vueltos que se llevaron los choferes',money(out),'color:#dc2626'):''}${line('＋ Lo que rindieron los choferes',money(inn),'color:var(--ok)')}
+  ${line('<b>Tiene que haber en caja</b>',money(tot),'font-size:22px')}<p class="cnt" style="padding:0 14px 12px;margin:0">Transferencias, POS y cuenta corriente no entran en la caja.</p></div>`}
   h+=drv.length?drv.map(dn=>{const mine=del.filter(o=>same(o.driver,dn)),tot=mine.reduce((t,o)=>t+aRendir(o),0),rd=mine.reduce((t,o)=>t+(o.rendidoAt?(+o.rendidoMonto||0):0),0),pend=mine.filter(o=>aRendir(o)>0&&!o.rendidoAt);
     return`<div class="card"><div class="ch"><b>🚚 ${esc(dn)} · rendición</b><span class="cnt">${pend.length?`<b style="color:#d97706">faltan ${pend.length} ${pend.length===1?'pedido':'pedidos'}</b>`:'<b style="color:var(--ok)">✓ al día</b>'}</span></div>
     <div class="it"><div class="b"><div class="d">Tiene que rendir ${money(tot)} · rindió ${money(rd)}</div></div></div>
@@ -487,6 +491,11 @@ $('dinBox').addEventListener('change',e=>{if(e.target.id==='dinD'&&e.target.valu
 $('dinBox').addEventListener('click',e=>{
   const dd=e.target.closest('[data-dd]');if(dd){const[y,m,d]=dinDay.split('-').map(Number);dinDay=dayStr(new Date(y,m-1,d+(+dd.dataset.dd)).getTime());if(dinDay>dayStr(Date.now()))dinDay=dayStr(Date.now());renderDin();return}
   const ep=e.target.closest('[data-ep]');if(ep){editMsg(ep.dataset.ep);return}
+  if(e.target.closest('#cajaIni')){const c=(D.rendiciones||{})['caja-'+dinDay];
+    openSheet(`<h3><span>🗃️ Plata inicial en caja</span><button class="x" data-close aria-label="Cerrar">✕</button></h3><p class="cnt">Con cuánto arranca la caja del reparto este día.</p>
+    <input id="cjM" inputmode="decimal" value="${c?String(+c.monto||0).replace('.',','):''}" placeholder="Ej: 3000" style="font-size:26px">
+    <div class="sbar"><button class="pri w" id="cjS">Guardar</button></div>`);setTimeout(()=>$('cjM').focus(),60);
+    $('cjS').onclick=()=>{const m=parseImp($('cjM').value);if(m==null){toast('Escribí el monto');return}put('rendiciones','caja-'+dinDay,{tipo:'caja',day:dinDay,driver:'',monto:m,at:Date.now(),by:userEmail,nota:''});closeSheet();toast('🗃️ Caja guardada')};return}
   const rp=e.target.closest('[data-rped]');if(rp){const id=rp.dataset.rped,o=D.orders[id];if(!o)return;const ar=aRendir(o),v=vueltoOf(o);
     openSheet(`<h3><span>🧾 ${esc(o.name)}</span><button class="x" data-close aria-label="Cerrar">✕</button></h3><p class="cnt">${esc(nm(o.driver))} · ${pagoTxt(o)}${hasImp(o)?' · importe '+money(o.importe):''}${v?' · llevó vuelto '+money(v):''}</p>
     <p style="font-size:18px">Tiene que rendir: <b>${money(ar)}</b></p>
@@ -613,7 +622,7 @@ function buildBackup(){
   const per={};os.filter(o=>o.doneAt&&(o.status==='entregado'||o.status==='no_entregado')).concat(failEvents()).forEach(o=>{const k=dayStr(o.doneAt)+'|'+(nm(o.driver)||'Sin chofer');per[k]=per[k]||[0,0];per[k][o.status==='entregado'?0:1]++});
   const res=[['Día','Chofer','Entregados','No entregados']].concat(Object.keys(per).sort().reverse().map(k=>{const[d,c]=k.split('|'),[y,m,dd]=d.split('-');return[dd+'/'+m+'/'+y,c,per[k][0],per[k][1]]}));
   const cl=[['Nombre','Dirección','Teléfono','Prioridad','Pedidos','Latitud','Longitud']].concat(Object.values(D.clients).sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(c=>[c.name||'',c.addr||'',c.tel||'',c.prio?'Sí':'',c.uses||0,hasLL(c)?c.lat:'',hasLL(c)?c.lng:'']));
-  const rn=[['Día','Hora','Chofer','Tipo','Monto','Efectivo esperado','Anotó','Nota']].concat(Object.values(D.rendiciones||{}).sort((a,b)=>a.at-b.at).map(r=>[fd(r.at),hhmm(r.at),r.driver||'',r.tipo==='fondo'?'Cambio entregado':'Rendición',+r.monto||0,r.tipo==='fondo'?'':(+r.esperado||0),String(r.by||'').split('@')[0],r.nota||'']));
+  const rn=[['Día','Hora','Chofer','Tipo','Monto','Efectivo esperado','Anotó','Nota']].concat(Object.values(D.rendiciones||{}).sort((a,b)=>a.at-b.at).map(r=>[fd(r.at),hhmm(r.at),r.driver||'',r.tipo==='fondo'?'Cambio entregado':r.tipo==='caja'?'Caja inicial':'Rendición',+r.monto||0,r.tipo==='fondo'?'':(+r.esperado||0),String(r.by||'').split('@')[0],r.nota||'']));
   return[{name:'Pedidos',rows:ped},{name:'Rendiciones',rows:rn},{name:'Resumen por día',rows:res},{name:'Clientes',rows:cl}];
 }
 function idb(){return new Promise((ok,ko)=>{const r=indexedDB.open('reparto',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)})}
