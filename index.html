@@ -87,6 +87,10 @@ html,body{overscroll-behavior-y:none}
 @media (prefers-color-scheme:dark){.d2{color:#fbbf24}}
 textarea{width:100%;padding:12px;border:1px solid var(--ln);border-radius:10px;font:inherit;background:var(--card);color:var(--tx);resize:vertical}
 body.r-reparto .no-rep{display:none!important}
+.only-din{display:none!important}
+body.r-oficina .only-din,body.r-admin .only-din{display:block!important}
+.pays{display:flex;flex-direction:column;gap:10px;margin-top:10px}.pays button{padding:16px;font-size:19px;justify-content:flex-start}
+.pays button.sel{outline:3px solid var(--blue)}
 .only-cho{display:none!important}
 .only-ofi{display:none!important}
 .only-caj{display:none!important}
@@ -125,7 +129,7 @@ body.r-chofer button.only-cho{display:block!important}
 
 <!-- ================= OFICINA ================= -->
 <div id="ofi">
-  <nav><button data-tab="rec" class="only-cho">Recorrido</button><button data-tab="ped" class="on no-cho no-caj">Pedidos</button><button data-tab="map" class="no-rep no-caj">Mapa</button><button data-tab="cli">Clientes</button><button data-tab="cfg">Ajustes</button></nav>
+  <nav><button data-tab="rec" class="only-cho">Recorrido</button><button data-tab="ped" class="on no-cho no-caj">Pedidos</button><button data-tab="map" class="no-rep no-caj">Mapa</button><button data-tab="din" class="only-din">💰 Dinero</button><button data-tab="cli">Clientes</button><button data-tab="cfg">Ajustes</button></nav>
   <main>
     <div id="banner"></div>
     <section id="tab-ped">
@@ -137,6 +141,7 @@ body.r-chofer button.only-cho{display:block!important}
       <div id="map"></div>
       <p class="cnt" id="mapInfo" style="line-height:1.6"></p>
     </section>
+    <section id="tab-din" class="hidden"><div id="dinBox"></div></section>
     <section id="tab-cli" class="hidden">
       <div id="cajBox" class="card only-caj" style="padding:16px;text-align:center"></div>
       <div id="cliFix"></div>
@@ -159,6 +164,14 @@ body.r-chofer button.only-cho{display:block!important}
         </div>
         <label>💬 Mensaje de WhatsApp al cliente</label><textarea id="cWa" rows="3"></textarea>
         <div class="tip">Podés usar: <b>{cliente}</b> (primer nombre), <b>{nombre_completo}</b>, <b>{chofer}</b> (quien lleva el pedido) y <b>{minutos}</b> (cuánto falta, aprox.).</div>
+      </div>
+      <div class="card no-cho no-caj" style="padding:14px">
+        <b>🔔 Avisos en esta computadora</b>
+        <div class="cnt" style="margin:4px 0 10px">Aparecen arriba de todo en la PC (aunque estés en otro programa) y suenan. Dejá la app abierta, aunque sea minimizada.</div>
+        <button class="w" id="ntOn">🔔 Activar avisos</button>
+        <label class="row" style="align-items:center;gap:10px;color:var(--tx);font-size:16px;margin-top:10px"><input type="checkbox" class="chk" id="ntNew" style="flex:0 0 26px"> <span>📦 Pedido nuevo pronto (con importe, para armar el vuelto)</span></label>
+        <label class="row" style="align-items:center;gap:10px;color:var(--tx);font-size:16px;margin-top:8px"><input type="checkbox" class="chk" id="ntBack" style="flex:0 0 26px"> <span>🚚 Un chofer terminó y viene al súper</span></label>
+        <button class="ghost w sm" id="ntTest" style="margin-top:8px">Probar aviso</button>
       </div>
       <div class="card only-ofi" style="padding:14px">
         <b>💾 Respaldo en Excel</b>
@@ -195,6 +208,7 @@ body.r-chofer button.only-cho{display:block!important}
   <div class="btns" id="drvBtns"></div>
 </div>
 <div class="toast" id="toast"></div>
+<div class="sheet" id="alr" style="z-index:70;align-items:center"><div class="panel" style="border-radius:18px;max-width:520px;margin:16px;text-align:center"><div id="alrB"></div><button class="pri w" id="alrOk" style="margin-top:14px;padding:16px;font-size:18px">Entendido</button></div></div>
 <div class="login" id="login"><div class="card" style="padding:18px;max-width:420px;width:100%">
   <h2 style="margin:0 0 4px">🚚 Reparto Super 18</h2><p class="cnt" style="margin:0">Entrá con tu usuario</p>
   <label>Usuario</label><input id="lgE" autocomplete="username" autocapitalize="none" placeholder="Ej: chofer">
@@ -236,7 +250,9 @@ function parseImp(v){let t=String(v??'').replace(/[$\s]/g,'').replace(/^U\$?S?/i
   const n=parseFloat(t);return isFinite(n)&&n>=0?Math.round(n*100)/100:null}
 const money=n=>'$ '+Number(n).toLocaleString('es-UY',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2});
 const hasImp=o=>o&&typeof o.importe==='number';
-const msg=o=>(o.hora||o.note||hasImp(o))?`<div class="d2">${hasImp(o)?'<b>💲 '+money(o.importe)+'</b>'+(o.hora||o.note?' · ':''):''}${o.hora?'🕐 '+esc(o.hora)+(o.note?' · ':''):''}${o.note?'📝 '+esc(o.note):''}</div>`:'';
+const PAGOS={efectivo:'💵 Efectivo',transferencia:'📲 Transferencia',cuenta:'📒 Cuenta corriente',sin_cobro:'🎁 Sin cobro / ya pagado'};
+const pagoTxt=o=>o&&o.pago&&PAGOS[o.pago]?PAGOS[o.pago]:'';
+const msg=o=>(o.hora||o.note||hasImp(o)||o.pago)?`<div class="d2">${hasImp(o)?'<b>💲 '+money(o.importe)+'</b>'+(o.pago||o.hora||o.note?' · ':''):''}${o.pago?pagoTxt(o)+(o.hora||o.note?' · ':''):''}${o.hora?'🕐 '+esc(o.hora)+(o.note?' · ':''):''}${o.note?'📝 '+esc(o.note):''}</div>`:'';
 const ic=o=>o&&o.kind==='retiro'?'📥 ':'';
 const hasLL=p=>p&&typeof p.lat==='number'&&typeof p.lng==='number';
 const fmtLL=p=>hasLL(p)?p.lat.toFixed(6)+', '+p.lng.toFixed(6):'';
@@ -328,8 +344,10 @@ function bestOrder(orders,start){
 const SB_URL='https://swlbrygxqhcppcziajae.supabase.co',SB_KEY='sb_publishable_qoAZjJvgmiYgVHjlcZFmzg_1QX78E3J';
 const DEF_WA='Hola {cliente} 👋 Soy {chofer}, del Supermercado 18. Ya voy en camino con tu pedido, llego en unos {minutos} minutos. ¡Gracias!';
 const DEF_CFG={depot:{name:'Supermercado 18',lat:-34.3156,lng:-57.3520},start:'08:00',speed:30,stopMin:4,ret:1,waMsg:DEF_WA};
-const COLS=['clients','orders','routes','config','positions'];
-const D={clients:{},orders:{},routes:{},config:{},positions:{}};
+const COLS=['clients','orders','routes','config','positions','rendiciones'];
+const D={clients:{},orders:{},routes:{},config:{},positions:{},rendiciones:{}};
+const repLike=()=>rol==='reparto'||rol==='administracion';
+const moneyRole=()=>rol==='oficina'||rol==='administracion';
 let SB=null,ready=false,chan=null,userEmail='',isDriver=false,rol='';
 const depot=()=>Object.assign({},DEF_CFG.depot,(D.config||{}).depot||{});
 const cfg=()=>Object.assign({},DEF_CFG,D.config||{});
@@ -373,12 +391,46 @@ function notifyOrder(o,prev){
     if(o.status==='no_entregado')toast(`⚠️ ${nm(o.driver)||'Chofer'} no pudo entregar: ${o.name}`,4000);
     if(o.status==='pendiente'&&failsOf(o).length>failsOf(prev).length){const l=failsOf(o).slice(-1)[0];toast(`⚠️ ${l.driver} no pudo entregar: ${o.name} (${l.reason}). Volvió a pendientes`,6000)}}
 }
+/* ===== avisos en la PC (pedido pronto / chofer volviendo) ===== */
+const ntCfg=()=>Object.assign({on:false,nw:true,bk:true},lget('rep3_nt',{}));
+let audioCtx=null;
+function beep(){try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();const t=audioCtx.currentTime;[0,0.25,0.5].forEach((d,i)=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.frequency.value=i===2?1175:880;o.connect(g);g.connect(audioCtx.destination);g.gain.setValueAtTime(0.25,t+d);g.gain.exponentialRampToValueAtTime(0.001,t+d+0.22);o.start(t+d);o.stop(t+d+0.23)})}catch(e){}}
+function pcAlert(kind,title,body,big){
+  const c=ntCfg();if(!c.on||(kind==='nw'&&!c.nw)||(kind==='bk'&&!c.bk))return;
+  beep();
+  try{if('Notification' in window&&Notification.permission==='granted'){const n=new Notification(title,{body,requireInteraction:true,tag:kind+'-'+Date.now(),icon:'icon-192.png'});n.onclick=()=>{window.focus();n.close()}}}catch(e){}
+  $('alrB').innerHTML=big;$('alr').classList.add('on');
+}
+$('alrOk').onclick=()=>$('alr').classList.remove('on');
+function alertsFor(id,o,prev){
+  if(!ntCfg().on||!o)return;
+  if(!prev&&(o.status==='pendiente'||o.status==='en_reparto')&&o.created&&Date.now()-o.created<15*60000){
+    const imp=hasImp(o)?money(o.importe):'';
+    pcAlert('nw',`📦 Pedido pronto: ${o.name}`,`${imp?'Importe '+imp+' · ':''}${o.addr||''}${o.note?' · '+o.note:''}`,
+      `<div style="font-size:46px">📦</div><div style="font-size:22px;font-weight:800">Pedido pronto</div><div style="font-size:24px;margin-top:6px">${esc(o.name)}</div><div class="cnt">${esc(o.addr||'')}</div>${imp?`<div style="font-size:36px;font-weight:800;color:var(--ok);margin-top:8px">💲 ${imp}</div><div class="cnt">Si paga en efectivo, armá el vuelto</div>`:''}${o.note?`<div class="nt" style="margin-top:8px">📝 ${esc(o.note)}</div>`:''}`);
+    return}
+  if(prev&&prev.status==='en_reparto'&&prev.driver&&(o.status==='entregado'||(o.status==='pendiente'&&failsOf(o).length>failsOf(prev).length))){
+    const drv=nm(prev.driver),left=Object.entries(D.orders).filter(([k,x])=>k!==id&&x.status==='en_reparto'&&same(x.driver,drv)).length;
+    if(left)return;
+    const from=hasLL(o)?o:null,mins=from?Math.max(2,Math.round(dist(from,depot())/Math.max(1,+cfg().speed||30)*60)):null,eta=mins?hhmm(Date.now()+mins*60000):'';
+    const pend=Object.entries(D.orders).filter(([k,x])=>(k===id?o:x).status==='pendiente').length;
+    pcAlert('bk',`🚚 ${drv} terminó y viene al súper`,`${eta?'Llega aprox. '+eta+'. ':''}${pend} ${pend===1?'pedido pendiente':'pedidos pendientes'} para cargar.`,
+      `<div style="font-size:46px">🚚</div><div style="font-size:22px;font-weight:800">${esc(drv)} viene al súper</div>${eta?`<div style="font-size:34px;font-weight:800;margin-top:6px">llega ${eta}</div><div class="cnt">(unos ${mins} min)</div>`:''}<div style="font-size:20px;margin-top:10px">📦 ${pend} ${pend===1?'pedido pendiente':'pedidos pendientes'} para cargar</div>`);
+  }
+}
+function loadNt(){const c=ntCfg();$('ntNew').checked=c.nw;$('ntBack').checked=c.bk;$('ntOn').textContent=c.on?'🔕 Desactivar avisos':'🔔 Activar avisos';$('ntOn').classList.toggle('pri',!c.on)}
+$('ntOn').onclick=async()=>{const c=ntCfg();if(c.on){lset('rep3_nt',{...c,on:false});loadNt();toast('Avisos desactivados');return}
+  beep();let ok=true;try{if('Notification' in window&&Notification.permission!=='granted')ok=(await Notification.requestPermission())==='granted'}catch(e){ok=false}
+  lset('rep3_nt',{...c,on:true});loadNt();toast(ok?'🔔 Avisos activados en esta PC':'Avisos activados (solo dentro de la app: el navegador no dio permiso para mostrarlos arriba de todo)',5000)};
+$('ntNew').onchange=e=>{lset('rep3_nt',{...ntCfg(),nw:e.target.checked})};$('ntBack').onchange=e=>{lset('rep3_nt',{...ntCfg(),bk:e.target.checked})};
+$('ntTest').onclick=()=>{const c=ntCfg();if(!c.on){toast('Primero tocá "Activar avisos"');return}pcAlert('nw','📦 Prueba de aviso','Así te va a aparecer cuando haya un pedido pronto',`<div style="font-size:46px">🔔</div><div style="font-size:22px;font-weight:800">Prueba de aviso</div><div class="cnt">Así te va a aparecer.</div>`)};
+loadNt();
 function onChange(pl){
   const c=pl.table;if(!COLS.includes(c))return;
   if(pl.eventType==='DELETE'){const id=pl.old&&pl.old.id;if(!id||PQ[c+'/'+id])return;if(c==='config')D.config={};else{const x=Object.assign({},D[c]);delete x[id];D[c]=x}render();return}
   const id=pl.new.id,o=pl.new.data;if(PQ[c+'/'+id])return;
   if(c==='config'){if(id==='main'){D.config=o||{};render();loadCfg()}return}
-  if(c==='orders')notifyOrder(o,D.orders[id]);
+  if(c==='orders'){notifyOrder(o,D.orders[id]);if(rol==='oficina'||repLike())alertsFor(id,o,D.orders[id])}
   D[c]=Object.assign({},D[c],{[id]:o});render();
 }
 function subscribe(){
@@ -390,7 +442,7 @@ function subscribe(){
 function startSession(user){
   $('login').classList.remove('on');$('sync').textContent='· conectando…';
   const cache=lget('rep3_cache',null);if(cache){Object.assign(D,cache);applyPQ();ready=true;render();loadCfg();updSync();maybeDraft()}
-  userEmail=((user&&user.email)||'').toLowerCase();isDriver=!!userEmail&&!/^(oficina|reparto|cajas)@/.test(userEmail);
+  userEmail=((user&&user.email)||'').toLowerCase();isDriver=!!userEmail&&!/^(oficina|reparto|cajas|administracion)@/.test(userEmail);
   $('who').textContent='Entraste como: '+userEmail;
   if(isDriver&&!me){const n=userEmail.split('@')[0];if(n&&n!=='chofer'){me=nm(n);lset('rep3_me',me)}}
   SB.rpc('mi_rol').then(({data,error})=>{if(error||!data)return;applyRol(data)}).catch(()=>{});
@@ -404,14 +456,48 @@ function renderCaj(){const b=$('cajBox');if(!b||rol!=='cajas')return;
   const p=+cajN.pendientes||0,c=+cajN.en_camino||0;
   b.innerHTML=`<div class="cnt" style="font-weight:600">📦 Pedidos que faltan entregar</div><div class="big" style="margin:6px 0">${p+c}</div><div class="cnt">${p} esperando chofer · ${c} en camino</div><button class="pri w" id="cajNew" style="margin-top:14px;padding:16px;font-size:17px">＋ Nuevo pedido para los choferes</button>`;
   $('cajNew').onclick=()=>$('addOrder').onclick()}
+let dinDay='';
+function renderDin(){
+  if(mode!=='ofi'||tab!=='din'||!moneyRole())return;
+  const today=dayStr(Date.now());if(!dinDay)dinDay=today;
+  const [y,m,d]=dinDay.split('-').map(Number),lbl=dinDay===today?'Hoy':fd(new Date(y,m-1,d).getTime());
+  const del=ordersArr().filter(o=>o.status==='entregado'&&o.doneAt&&dayStr(o.doneAt)===dinDay).sort((a,b)=>a.doneAt-b.doneAt);
+  const sum=a=>a.reduce((t,o)=>t+(hasImp(o)?o.importe:0),0),by=k=>del.filter(o=>(o.pago||'')===k);
+  const rends=Object.entries(D.rendiciones||{}).map(([id,r])=>({id,...r})).filter(r=>r.day===dinDay).sort((a,b)=>a.at-b.at);
+  const drv=[...new Set(del.map(o=>nm(o.driver)).concat(rends.map(r=>r.driver)))].filter(Boolean);
+  const line=(k,v,b)=>`<div class="it"><div class="b">${k}</div><b style="${b||''}">${v}</b></div>`;
+  let h=`<div class="card"><div class="ch"><b>💰 Dinero del reparto</b><span class="cnt">${lbl}</span></div>
+  <div style="padding:10px 14px" class="row"><button class="sm" data-dd="-1" style="flex:0 0 46px">‹</button><input type="date" id="dinD" value="${dinDay}" max="${today}" style="padding:8px"><button class="sm" data-dd="1" style="flex:0 0 46px" ${dinDay>=today?'disabled':''}>›</button></div>
+  ${line(`<b>Total entregado</b> <span class="cnt">(${del.length} pedidos)</span>`,money(sum(del)),'font-size:20px')}
+  ${line(PAGOS.efectivo,money(sum(by('efectivo'))),'color:var(--ok)')}${line(PAGOS.transferencia,money(sum(by('transferencia'))))}${line(PAGOS.cuenta,money(sum(by('cuenta'))),'color:#d97706')}${line(PAGOS.sin_cobro,money(sum(by('sin_cobro'))))}
+  ${by('').length?line('⚠️ Sin forma de pago',`${by('').length} · ${money(sum(by('')))}`,'color:#dc2626'):''}${del.filter(o=>!hasImp(o)).length?line('⚠️ Sin importe',`${del.filter(o=>!hasImp(o)).length} ${del.filter(o=>!hasImp(o)).length===1?'pedido':'pedidos'}`,'color:#dc2626'):''}</div>`;
+  h+=`<div class="card"><div class="ch"><b>🚚 Rendición de los choferes</b></div>${drv.length?drv.map(dn=>{
+    const ef=sum(del.filter(o=>same(o.driver,dn)&&o.pago==='efectivo')),rd=rends.filter(r=>same(r.driver,dn)).reduce((t,r)=>t+(+r.monto||0),0),df=Math.round((rd-ef)*100)/100;
+    const st=!rd?`<span style="color:#d97706;font-weight:700">Debe rendir ${money(ef)}</span>`:df===0?`<span style="color:var(--ok);font-weight:700">✓ Rindió justo</span>`:df>0?`<span style="color:var(--blue);font-weight:700">Sobran ${money(df)}</span>`:`<span style="color:#dc2626;font-weight:700">Faltan ${money(-df)}</span>`;
+    return`<div class="it"><div class="b"><div class="t">${esc(dn)}</div><div class="d">💵 cobró ${money(ef)} · rindió ${money(rd)}</div><div style="margin-top:3px">${st}</div></div><button class="sm pri" data-rend="${esc(dn)}">Anotar</button></div>`}).join(''):'<p class="cnt" style="padding:0 14px 14px">No hubo entregas ese día.</p>'}</div>`;
+  if(rends.length)h+=`<div class="card"><div class="ch"><b>🧾 Rendiciones anotadas</b></div>${rends.map(r=>`<div class="it"><span class="cnt" style="min-width:42px">${hhmm(r.at)}</span><div class="b"><div class="t">${esc(r.driver)} · ${money(+r.monto||0)}</div><div class="d">esperado ${money(+r.esperado||0)} · anotó ${esc(String(r.by||'').split('@')[0])}${r.nota?' · '+esc(r.nota):''}</div></div></div>`).join('')}</div>`;
+  h+=`<div class="card"><div class="ch"><b>📋 Detalle de cobros</b><span class="cnt">${del.length}</span></div>${del.length?del.map(o=>`<div class="it"><span class="cnt" style="min-width:42px">${hhmm(o.doneAt)}</span><div class="b"><div class="t">${esc(o.name)}</div><div class="d">${esc(nm(o.driver)||'')} · ${pagoTxt(o)||'⚠️ sin forma de pago'}${o.pagoPlan&&o.pago&&o.pagoPlan!==o.pago?' (había dicho '+PAGOS[o.pagoPlan].replace(/^\S+\s/,'')+')':''}</div></div><b>${hasImp(o)?money(o.importe):'—'}</b><button class="ghost sm" data-ep="${o.id}">✏️</button></div>`).join(''):''}</div>`;
+  $('dinBox').innerHTML=h;
+}
+$('dinBox').addEventListener('change',e=>{if(e.target.id==='dinD'&&e.target.value){dinDay=e.target.value;renderDin()}});
+$('dinBox').addEventListener('click',e=>{
+  const dd=e.target.closest('[data-dd]');if(dd){const[y,m,d]=dinDay.split('-').map(Number);dinDay=dayStr(new Date(y,m-1,d+(+dd.dataset.dd)).getTime());if(dinDay>dayStr(Date.now()))dinDay=dayStr(Date.now());renderDin();return}
+  const ep=e.target.closest('[data-ep]');if(ep){editMsg(ep.dataset.ep);return}
+  const rb=e.target.closest('[data-rend]');if(rb){const dn=rb.dataset.rend,del=ordersArr().filter(o=>o.status==='entregado'&&o.doneAt&&dayStr(o.doneAt)===dinDay&&same(o.driver,dn)&&o.pago==='efectivo'),ef=del.reduce((t,o)=>t+(hasImp(o)?o.importe:0),0),rd=Object.values(D.rendiciones||{}).filter(r=>r.day===dinDay&&same(r.driver,dn)).reduce((t,r)=>t+(+r.monto||0),0),falta=Math.max(0,Math.round((ef-rd)*100)/100);
+    openSheet(`<h3><span>🧾 Rendición · ${esc(dn)}</span><button class="x" data-close aria-label="Cerrar">✕</button></h3><p class="cnt">Efectivo cobrado: <b>${money(ef)}</b>${rd?` · ya rindió ${money(rd)}`:''}</p>
+    <label>¿Cuánto entrega ahora?</label><input id="rdM" inputmode="decimal" value="${falta?String(falta).replace('.',','):''}" style="font-size:24px">
+    <label>Nota (opcional)</label><input id="rdN" placeholder="Ej: le di $500 de cambio a la mañana">
+    <div class="sbar"><button class="pri w" id="rdS">Guardar rendición</button></div>`);
+    $('rdS').onclick=()=>{const mo=parseImp($('rdM').value);if(mo==null){toast('Escribí el monto');return}put('rendiciones',uid(),{driver:dn,day:dinDay,monto:mo,esperado:ef,at:Date.now(),by:userEmail,nota:$('rdN').value.trim()});closeSheet();toast('🧾 Rendición guardada')}}
+});
 function applyRol(r){
-  rol=r;document.body.classList.toggle('r-reparto',r==='reparto');document.body.classList.toggle('r-chofer',r==='chofer');document.body.classList.toggle('r-oficina',r==='oficina');document.body.classList.toggle('r-cajas',r==='cajas');
+  rol=r;document.body.classList.toggle('r-reparto',r==='reparto'||r==='administracion');document.body.classList.toggle('r-admin',r==='administracion');document.body.classList.toggle('r-chofer',r==='chofer');document.body.classList.toggle('r-oficina',r==='oficina');document.body.classList.toggle('r-cajas',r==='cajas');
   isDriver=r==='chofer';
   if(isDriver&&!me){const n=userEmail.split('@')[0];if(n&&n!=='chofer'){me=nm(n);lset('rep3_me',me)}}
-  if(r==='reparto'){if(mode!=='ofi')setMode('ofi');if(tab==='map')goTab('ped')}
+  if(r==='reparto'||r==='administracion'){if(mode!=='ofi')setMode('ofi');if(tab==='map')goTab('ped')}
   if(r==='chofer'&&mode==='ofi'&&tab==='ped')setMode('cho');
   if(r==='cajas'){if(mode!=='ofi')setMode('ofi');if(tab!=='cli'&&tab!=='cfg')goTab('cli');cajCount();clearInterval(window._cajT);window._cajT=setInterval(cajCount,30000)}
-  $('who').textContent='Entraste como: '+userEmail+' ('+({oficina:'Oficina',chofer:'Chofer',reparto:'Reparto',cajas:'Cajas'}[r]||r)+')';
+  $('who').textContent='Entraste como: '+userEmail+' ('+({oficina:'Oficina',chofer:'Chofer',reparto:'Reparto',cajas:'Cajas',administracion:'Administración'}[r]||r)+')';
   render();
 }
 function showLogin(){
@@ -453,9 +539,9 @@ let omap=null,olayer=null,fitted=false;
 const emo=(e,dim)=>window.L.divIcon({className:'',html:`<div style="font-size:28px;line-height:1;${dim?'opacity:.45;filter:grayscale(1)':''}">${e}</div>`,iconSize:[30,30],iconAnchor:[15,15]});
 const agoMin=at=>Math.max(0,Math.round((Date.now()-at)/60000));
 const agoTxt=m=>m<1?'recién':m<60?`hace ${m} min`:`hace ${Math.floor(m/60)} h ${m%60} min`;
-function gpsLine(dn){if(rol==='reparto')return'';const p=D.positions[slug(dn)];if(!p||!p.at||p.at<todayStart())return'';const m=agoMin(p.at);return`📡 GPS: ${agoTxt(m)}${m>=10?' ⚠️':''} · <a href="#" data-gomap style="color:var(--blue)">ver en el mapa</a><br>`}
+function gpsLine(dn){if(repLike())return'';const p=D.positions[slug(dn)];if(!p||!p.at||p.at<todayStart())return'';const m=agoMin(p.at);return`📡 GPS: ${agoTxt(m)}${m>=10?' ⚠️':''} · <a href="#" data-gomap style="color:var(--blue)">ver en el mapa</a><br>`}
 function renderMap(){
-  if(mode!=='ofi'||tab!=='map'||rol==='reparto')return;
+  if(mode!=='ofi'||tab!=='map'||repLike())return;
   if(!window.L){$('mapInfo').textContent='No se pudo cargar el mapa. Revisá internet.';return}
   if(!omap){omap=Lmap($('map'),depot(),14);olayer=window.L.layerGroup().addTo(omap)}
   olayer.clearLayers();const pts=[],dep=depot();
@@ -500,12 +586,13 @@ const fd=t=>{const d=new Date(t);return String(d.getDate()).padStart(2,'0')+'/'+
 function buildBackup(){
   const ST={pendiente:'Pendiente',en_reparto:'En camino',entregado:'Entregado',no_entregado:'No entregado'};
   const os=ordersArr().sort((a,b)=>(a.created||0)-(b.created||0));
-  const ped=[['Fecha pedido','Fecha entrega','Estado','Tipo','Cliente','Dirección','Teléfono','Chofer','Importe','Hora pedida','Mensaje','Motivo','Prioridad','Latitud','Longitud','Intentos fallidos']]
-    .concat(os.map(o=>[fdt(o.created),fdt(o.doneAt),ST[o.status]||o.status||'',o.kind==='retiro'?'Retiro':'Entrega',o.name||'',o.addr||'',o.tel||'',nm(o.driver)||'',hasImp(o)?o.importe:'',o.hora||'',o.note||'',o.reason||'',o.prio?'Sí':'',hasLL(o)?o.lat:'',hasLL(o)?o.lng:'',failsOf(o).map(f=>fdt(f.at)+' '+(f.driver||'')+': '+(f.reason||'')).join(' | ')]));
+  const ped=[['Fecha pedido','Fecha entrega','Estado','Tipo','Cliente','Dirección','Teléfono','Chofer','Importe','Forma de pago','Hora pedida','Mensaje','Motivo','Prioridad','Latitud','Longitud','Intentos fallidos']]
+    .concat(os.map(o=>[fdt(o.created),fdt(o.doneAt),ST[o.status]||o.status||'',o.kind==='retiro'?'Retiro':'Entrega',o.name||'',o.addr||'',o.tel||'',nm(o.driver)||'',hasImp(o)?o.importe:'',pagoTxt(o).replace(/^\S+\s/,''),o.hora||'',o.note||'',o.reason||'',o.prio?'Sí':'',hasLL(o)?o.lat:'',hasLL(o)?o.lng:'',failsOf(o).map(f=>fdt(f.at)+' '+(f.driver||'')+': '+(f.reason||'')).join(' | ')]));
   const per={};os.filter(o=>o.doneAt&&(o.status==='entregado'||o.status==='no_entregado')).concat(failEvents()).forEach(o=>{const k=dayStr(o.doneAt)+'|'+(nm(o.driver)||'Sin chofer');per[k]=per[k]||[0,0];per[k][o.status==='entregado'?0:1]++});
   const res=[['Día','Chofer','Entregados','No entregados']].concat(Object.keys(per).sort().reverse().map(k=>{const[d,c]=k.split('|'),[y,m,dd]=d.split('-');return[dd+'/'+m+'/'+y,c,per[k][0],per[k][1]]}));
   const cl=[['Nombre','Dirección','Teléfono','Prioridad','Pedidos','Latitud','Longitud']].concat(Object.values(D.clients).sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(c=>[c.name||'',c.addr||'',c.tel||'',c.prio?'Sí':'',c.uses||0,hasLL(c)?c.lat:'',hasLL(c)?c.lng:'']));
-  return[{name:'Pedidos',rows:ped},{name:'Resumen por día',rows:res},{name:'Clientes',rows:cl}];
+  const rn=[['Día','Hora','Chofer','Monto rendido','Efectivo esperado','Anotó','Nota']].concat(Object.values(D.rendiciones||{}).sort((a,b)=>a.at-b.at).map(r=>[fd(r.at),hhmm(r.at),r.driver||'',+r.monto||0,+r.esperado||0,String(r.by||'').split('@')[0],r.nota||'']));
+  return[{name:'Pedidos',rows:ped},{name:'Rendiciones',rows:rn},{name:'Resumen por día',rows:res},{name:'Clientes',rows:cl}];
 }
 function idb(){return new Promise((ok,ko)=>{const r=indexedDB.open('reparto',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)})}
 async function kvGet(k){try{const db=await idb();return await new Promise(r=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch(e){return null}}
@@ -534,9 +621,9 @@ $('bkGo').onclick=()=>doBackup(false);$('bkChg').onclick=()=>doBackup(true);
 
 /* ============ modo ============ */
 let mode=lget('rep3_mode','ofi'),me=nm(lget('rep3_me','')),tab='ped';
-function setMode(m){if(rol==='cajas')m='ofi';if(rol==='reparto')m='ofi';mode=m;lset('rep3_mode',m);document.querySelectorAll('.mode button').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));$('ofi').classList.toggle('hidden',m!=='ofi');$('cho').classList.toggle('hidden',m!=='cho');render()}
+function setMode(m){if(rol==='cajas')m='ofi';if(repLike())m='ofi';mode=m;lset('rep3_mode',m);document.querySelectorAll('.mode button').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));$('ofi').classList.toggle('hidden',m!=='ofi');$('cho').classList.toggle('hidden',m!=='cho');render()}
 document.querySelectorAll('.mode button').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
-function goTab(t){if(rol==='cajas'&&t!=='cli'&&t!=='cfg')t='cli';if(t==='map'&&rol==='reparto')t='ped';if(t==='rec'){setMode('cho');return}if(t==='ped'&&rol==='chofer'){setMode('cho');return}tab=t;document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x.dataset.tab===t));['ped','map','cli','cfg'].forEach(k=>$('tab-'+k).classList.toggle('hidden',k!==t));$('ofiFab').classList.toggle('hidden',t!=='ped');renderMap()}
+function goTab(t){if(rol==='cajas'&&t!=='cli'&&t!=='cfg')t='cli';if(t==='map'&&repLike())t='ped';if(t==='din'&&!moneyRole())t='ped';if(t==='rec'){setMode('cho');return}if(t==='ped'&&rol==='chofer'){setMode('cho');return}tab=t;document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x.dataset.tab===t));['ped','map','din','cli','cfg'].forEach(k=>$('tab-'+k).classList.toggle('hidden',k!==t));$('ofiFab').classList.toggle('hidden',t!=='ped');renderMap();renderDin()}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>goTab(b.dataset.tab));
 document.querySelectorAll('#cho nav button').forEach(b=>b.onclick=()=>{if(b.dataset.ct){setMode('ofi');goTab(b.dataset.ct)}});
 
@@ -628,11 +715,12 @@ function editMsg(id){const o=D.orders[id];if(!o)return;
   openSheet(`<h3><span>✏️ ${ic(o)}${esc(o.name)}</span><button class="x" data-close>✕</button></h3><p class="cnt">${esc(o.addr||'')}${o.driver?' · 🚚 '+esc(nm(o.driver)):''}</p>
   <label>📝 Mensaje para el chofer</label><textarea id="emN" rows="3" placeholder="Ej: tocar timbre 2 · cobrar en efectivo">${esc(o.note||'')}</textarea>
   <label>💲 Importe</label><input id="emI" inputmode="decimal" value="${hasImp(o)?String(o.importe).replace('.',','):''}" placeholder="Ej: 1250">
+  <label>💳 Forma de pago</label><select id="emPg"><option value="">Sin indicar</option>${Object.entries(PAGOS).map(([k,v])=>`<option value="${k}" ${o.pago===k?'selected':''}>${v}</option>`).join('')}</select>
   <label>🕐 Hora</label><input id="emH" value="${esc(o.hora||'')}" placeholder="Ej: 10:30 · antes de las 11">
   <label class="row" style="align-items:center;gap:10px;color:var(--tx);font-size:16px;margin-top:10px"><input type="checkbox" class="chk" id="emP" ${o.prio?'checked':''} style="flex:0 0 26px"> <span>★ Con prioridad</span></label>
   ${(o.status==='pendiente'||o.status==='en_reparto')?`<label>🚚 Chofer</label><select id="emD"><option value="">Pendiente (que lo tome cualquier chofer)</option>${[...new Set([...drivers(),...(o.driver?[nm(o.driver)]:[])])].map(d=>`<option value="${esc(d)}" ${o.status==='en_reparto'&&same(o.driver,d)?'selected':''}>${esc(d)}</option>`).join('')}</select>`:''}
   <button class="pri w" id="emS" style="margin-top:14px">Guardar</button>`);
-  $('emS').onclick=()=>{const cur=D.orders[id];if(!cur){closeSheet();return}let o2={...cur,importe:parseImp($('emI').value),note:$('emN').value.trim(),hora:$('emH').value.trim(),prio:$('emP').checked,msgAt:Date.now()},t='Guardado ✓';
+  $('emS').onclick=()=>{const cur=D.orders[id];if(!cur){closeSheet();return}let o2={...cur,importe:parseImp($('emI').value),pago:$('emPg').value,note:$('emN').value.trim(),hora:$('emH').value.trim(),prio:$('emP').checked,msgAt:Date.now()},t='Guardado ✓';
     const sel=$('emD');if(sel&&(cur.status==='pendiente'||cur.status==='en_reparto')){const d=sel.value,curD=cur.status==='en_reparto'?nm(cur.driver):'';
       if(d!==curD){if(d){o2={...o2,status:'en_reparto',driver:d,takenAt:Date.now(),sentByOffice:true,reason:'',doneAt:0};t=`🚚 Pasado a ${d} ✓`}else{o2={...o2,status:'pendiente',driver:'',takenAt:0,sentByOffice:false};t='↩ Volvió a pendientes ✓'}}
       else if(cur.driver&&cur.status==='en_reparto')t=`Mensaje enviado a ${nm(cur.driver)} ✓`}
@@ -646,6 +734,7 @@ let pkAdded=0;
 function pickHtml(){const ds=drivers();if(pkTo&&!ds.includes(pkTo))pkTo='';const more=pkKind!=='entrega'||!!pkTo;
   return `<h3><span>Nuevo pedido</span><button class="x" data-close aria-label="Cerrar">✕</button></h3>
   <input id="pkImp" inputmode="decimal" placeholder="💲 Importe del pedido (opcional)" autocomplete="off">
+  <select id="pkPago" style="margin-top:8px"><option value="">💳 Forma de pago (opcional)</option><option value="efectivo">💵 Efectivo</option><option value="transferencia">📲 Transferencia</option><option value="cuenta">📒 Cuenta corriente</option></select>
   <input id="pkS" placeholder="🔍 Buscar cliente (nombre o dirección)" autocomplete="off" style="margin-top:8px">
   <details id="pkMore" ${more?'open':''} style="margin-top:8px"><summary style="cursor:pointer;color:var(--blue);font-weight:600;padding:8px 2px">＋ Mensaje, hora, prioridad o mandarlo a un chofer</summary>
   <div class="row"><select id="pkKind"><option value="entrega" ${pkKind==='entrega'?'selected':''}>📦 Entrega</option><option value="retiro" ${pkKind==='retiro'?'selected':''}>📥 Retiro / levantar algo</option></select>
@@ -657,14 +746,14 @@ function pickHtml(){const ds=drivers();if(pkTo&&!ds.includes(pkTo))pkTo='';const
   <div id="pkL"></div>
   <div class="row" style="margin-top:12px"><button id="pkNew">＋ Cliente nuevo</button><button id="pkOnce">📍 Lugar de una vez</button></div>
   <div class="sbar"><button class="pri w" id="pkDone" data-close>✓ Listo</button></div>`}
-function orderOpts(){return{kind:($('pkKind')&&$('pkKind').value)||'entrega',to:($('pkTo')&&$('pkTo').value)||'',note:($('pkNote')&&$('pkNote').value.trim())||'',hora:($('pkHora')&&$('pkHora').value.trim())||'',prio:!!($('pkPrio')&&$('pkPrio').checked),importe:$('pkImp')?parseImp($('pkImp').value):null}}
+function orderOpts(){return{kind:($('pkKind')&&$('pkKind').value)||'entrega',to:($('pkTo')&&$('pkTo').value)||'',note:($('pkNote')&&$('pkNote').value.trim())||'',hora:($('pkHora')&&$('pkHora').value.trim())||'',prio:!!($('pkPrio')&&$('pkPrio').checked),importe:$('pkImp')?parseImp($('pkImp').value):null,pago:($('pkPago')&&$('pkPago').value)||''}}
 function renderPick(){
   const qv=($('pkS').value||'').trim().toLowerCase(),busy=new Set(ordersArr().filter(o=>o.status==='pendiente'||o.status==='en_reparto').map(o=>o.cid));
   const list=Object.entries(D.clients).map(([id,c])=>({id,...c})).filter(c=>!qv||(c.name+' '+(c.addr||'')).toLowerCase().includes(qv)).sort((a,b)=>(b.uses||0)-(a.uses||0)||a.name.localeCompare(b.name));
   $('pkL').innerHTML=list.length?list.map(c=>`<div class="cl" data-pk="${c.id}"><div class="b"><div><b>${c.prio?'<span class="star">★</span> ':''}${esc(c.name)}</b></div><div class="d">${esc(c.addr||'')}${busy.has(c.id)?' · ya tiene un pedido activo':''}</div></div><span style="font-size:22px;color:var(--pri);font-weight:700">＋</span></div>`).join(''):`<p class="cnt" style="padding:14px 4px">${Object.keys(D.clients).length?'No encontré ese cliente.':'Todavía no hay clientes. Cargá el primero 👇'}</p>`;
 }
 function createOrder(base,opts){opts=opts||{};const id=uid(),now=Date.now();
-  put('orders',id,{cid:base.cid||'',name:base.name,addr:base.addr||'',tel:base.tel||'',lat:base.lat??null,lng:base.lng??null,prio:!!base.prio||!!opts.prio,kind:opts.kind||'entrega',note:opts.note||'',hora:opts.hora||'',importe:opts.importe??null,
+  put('orders',id,{cid:base.cid||'',name:base.name,addr:base.addr||'',tel:base.tel||'',lat:base.lat??null,lng:base.lng??null,prio:!!base.prio||!!opts.prio,kind:opts.kind||'entrega',note:opts.note||'',hora:opts.hora||'',importe:opts.importe??null,pago:opts.pago||'',pagoPlan:opts.pago||'',
     status:opts.to?'en_reparto':'pendiente',driver:opts.to||'',takenAt:opts.to?now:0,sentByOffice:!!opts.to,created:now,doneAt:0,reason:''});
   toast(opts.to?`🚚 Enviado a ${opts.to} ✓`:'Pedido agregado ✓');return id}
 function newOrder(cid,opts){const c=D.clients[cid];put('clients',cid,{...c,uses:(c.uses||0)+1});return createOrder({cid,...c},opts)}
@@ -672,7 +761,7 @@ $('addOrder').onclick=()=>{pkAdded=0;openSheet(pickHtml());renderPick();$('pkS')
   $('pkKind').onchange=e=>pkKind=e.target.value;$('pkTo').onchange=e=>pkTo=e.target.value;
   setForm({t:'pick'});
   $('pkL').onclick=e=>{const p=e.target.closest('[data-pk]');if(!p)return;const c=D.clients[p.dataset.pk];newOrder(p.dataset.pk,orderOpts());pkAdded++;
-    $('pkNote').value='';$('pkHora').value='';$('pkPrio').checked=false;$('pkImp').value='';$('pkS').value='';saveDraft();renderPick();
+    $('pkNote').value='';$('pkHora').value='';$('pkPrio').checked=false;$('pkImp').value='';$('pkPago').value='';$('pkS').value='';saveDraft();renderPick();
     $('pkDone').textContent=`✓ Listo · ${pkAdded} ${pkAdded===1?'pedido cargado':'pedidos cargados'}`;$('shp').scrollTop=0;toast(`✓ Pedido para ${c?c.name:''}`)};
   $('pkNew').onclick=()=>clientForm(null,orderOpts());
   $('pkOnce').onclick=()=>onceForm(orderOpts())};
@@ -844,7 +933,7 @@ function stopSheet(id){const o=D.orders[id];
   <button class="ghost w" id="s3" style="margin-top:6px">Devolver a pendientes</button>`);
   if($('s4'))$('s4').onclick=()=>{$('s4m').innerHTML='<span class="cnt">Leyendo GPS…</span>';hereLoc(p=>{const c={lat:p.lat,lng:p.lng};put('orders',id,{...D.orders[id],...c});if(o.cid&&D.clients[o.cid])put('clients',o.cid,{...D.clients[o.cid],...c});$('s4m').innerHTML='<span style="color:var(--ok);font-weight:600">✓ Ubicación guardada para la próxima vez</span>';$('s4').remove()},m=>$('s4m').innerHTML=`<span style="color:#dc2626">${m}</span>`)};
   $('s5').onclick=()=>vueltoSheet(id);
-  $('s1').onclick=()=>{finish(id,'entregado');closeSheet()};$('s2').onclick=()=>failSheet(id,closeSheet);
+  $('s1').onclick=()=>payThen(id);$('s2').onclick=()=>failSheet(id,closeSheet);
   $('s3').onclick=()=>{put('orders',id,{...D.orders[id],status:'pendiente',driver:'',takenAt:0});closeSheet();toast('Devuelto a pendientes')};
 }
 function vueltoSheet(id){const o=D.orders[id];if(!o)return;const bills=[100,200,500,1000,2000];
@@ -862,6 +951,17 @@ function vueltoSheet(id){const o=D.orders[id];if(!o)return;const bills=[100,200,
   $('shp').querySelectorAll('[data-bill]').forEach(b=>b.onclick=()=>{const v=b.dataset.bill;if(v==='exacto')$('vP').value=$('vT').value;else{const cur=parseImp($('vP').value)||0;$('vP').value=String(cur+Number(v))}upd()});
   $('vT').onchange=()=>{const t=parseImp($('vT').value),c=D.orders[id];if(c&&t!=null&&t!==c.importe)put('orders',id,{...c,importe:t})};
   upd();setTimeout(()=>$(hasImp(o)?'vP':'vT').focus(),80)}
+function payThen(id,after){const o=D.orders[id];if(!o)return;
+  if(o.kind==='retiro'){finish(id,'entregado');if(after)after();return}
+  openSheet(`<h3><span>✅ ¿Cómo pagó ${esc(String(o.name||'').split(' ')[0])}?</span><button class="x" data-close aria-label="Cerrar">✕</button></h3>
+  <label>💲 Importe</label><input id="pyI" inputmode="decimal" value="${hasImp(o)?String(o.importe).replace('.',','):''}" placeholder="Ej: 1250" style="font-size:22px">
+  ${o.pago?`<p class="cnt" style="margin:8px 0 0">Había dicho: <b>${pagoTxt(o)}</b></p>`:''}
+  <div class="pays">${Object.entries(PAGOS).map(([k,v])=>`<button data-pay="${k}" class="${o.pago===k?'sel ':''}${k==='efectivo'?'ok':''}">${v}</button>`).join('')}</div>
+  <button class="ghost w sm" id="pyV" style="margin-top:10px">💵 Calcular vuelto</button>`);
+  $('pyV').onclick=()=>{const c=D.orders[id],i=parseImp($('pyI').value);if(c&&i!=null&&i!==c.importe)put('orders',id,{...c,importe:i});vueltoSheet(id)};
+  $('shp').querySelectorAll('[data-pay]').forEach(b=>b.onclick=()=>{const c=D.orders[id];if(!c){closeSheet();return}const i=parseImp($('pyI').value);
+    put('orders',id,{...c,status:'entregado',reason:'',doneAt:Date.now(),pago:b.dataset.pay,pagoPlan:c.pagoPlan??c.pago??'',importe:i!=null?i:(c.importe??null)});
+    closeSheet();toast('✅ Entregado · '+PAGOS[b.dataset.pay]);if(after)after()})}
 function finish(id,status,reason){const o=D.orders[id];if(!o)return;
   if(status==='no_entregado'){put('orders',id,{...o,status:'pendiente',driver:'',takenAt:0,sentByOffice:false,reason:'',doneAt:0,intentos:[...failsOf(o),{driver:nm(o.driver)||me,reason:reason||'',at:Date.now()}]});toast('⚠️ Anotado. Vuelve a pendientes para otro intento',3500);return}
   put('orders',id,{...o,status,reason:reason||'',doneAt:Date.now()});toast('✅ Entregado')}
@@ -884,13 +984,13 @@ function renderDrv(){
   $('drvCard').innerHTML=`<div class="k">${o.kind==='retiro'?'PRÓXIMO RETIRO':'PRÓXIMA ENTREGA'} · aprox. ${clock(tl.eta[o.id])}</div>${o.prio?'<div class="k" style="color:#d97706">★ PRIORIDAD</div>':''}${o.hora?`<div class="nt" style="background:#dbeafe;color:#1e3a8a">🕐 ${esc(o.hora)}</div>`:''}<div class="nm">${ic(o)}${esc(o.name)}</div>${hasImp(o)?`<div class="ad" style="font-weight:800;color:var(--ok)">💲 ${money(o.importe)}</div>`:''}${o.addr?`<div class="ad">${esc(o.addr)}</div>`:''}${o.note?`<div class="nt">📝 ${esc(o.note)}</div>`:''}${o.tel?`<div class="ad">📞 ${esc(o.tel)}</div>`:''}${list[1]?`<div class="k" style="margin-top:14px">Después: ${esc(list[1].name)}</div>`:''}`;
   $('drvBtns').innerHTML=`<div class="row"><a class="btn gm" href="${navUrl(o)}" target="_blank" rel="noopener">🧭 Ir</a><a class="btn wz" href="${wazeUrl(o)}" target="_blank" rel="noopener" style="flex:0 0 30%">Waze</a></div>${contactBtns(o,tl.eta[o.id])}<button id="dV" style="font-size:18px">💵 Vuelto</button><button class="ok" id="dOk">✅ ${o.kind==='retiro'?'Retirado':'Entregado'}</button><button class="warn sm" id="dNo" style="padding:12px;font-size:16px">No pude entregar</button>`;
   $('dV').onclick=()=>vueltoSheet(o.id);
-  $('dOk').onclick=()=>{finish(o.id,'entregado');renderDrv()};
+  $('dOk').onclick=()=>payThen(o.id,()=>renderDrv());
   $('dNo').onclick=()=>failSheet(o.id);
 }
 
 /* ============ render ============ */
 function render(){
-  if(mode==='ofi'){renderOfi();renderCli();renderMap();if(rol==='oficina')renderBk();if(rol==='cajas')renderCaj()}else{renderCho();renderDrv()}
+  if(mode==='ofi'){renderOfi();renderCli();renderMap();renderDin();if(rol==='oficina')renderBk();if(rol==='cajas')renderCaj()}else{renderCho();renderDrv()}
   if(isDriver&&me&&ready)gpsStart();else gpsStop();updGps();
 }
 setMode(mode);loadCfg();initData();
