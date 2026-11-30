@@ -250,7 +250,7 @@ function parseImp(v){let t=String(v??'').replace(/[$\s]/g,'').replace(/^U\$?S?/i
   const n=parseFloat(t);return isFinite(n)&&n>=0?Math.round(n*100)/100:null}
 const money=n=>'$ '+Number(n).toLocaleString('es-UY',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2});
 const hasImp=o=>o&&typeof o.importe==='number';
-const PAGOS={efectivo:'💵 Efectivo',transferencia:'📲 Transferencia',cuenta:'📒 Cuenta corriente',sin_cobro:'🎁 Sin cobro / ya pagado'};
+const PAGOS={efectivo:'💵 Efectivo',transferencia:'📲 Transferencia',cuenta:'📒 Cuenta corriente',pos:'💳 POS (tarjeta)'};
 const pagoTxt=o=>o&&o.pago&&PAGOS[o.pago]?PAGOS[o.pago]:'';
 const msg=o=>(o.hora||o.note||hasImp(o)||o.pago)?`<div class="d2">${hasImp(o)?'<b>💲 '+money(o.importe)+'</b>'+(o.pago||o.hora||o.note?' · ':''):''}${o.pago?pagoTxt(o)+(o.hora||o.note?' · ':''):''}${o.hora?'🕐 '+esc(o.hora)+(o.note?' · ':''):''}${o.note?'📝 '+esc(o.note):''}</div>`:'';
 const ic=o=>o&&o.kind==='retiro'?'📥 ':'';
@@ -463,19 +463,19 @@ function renderDin(){
   const [y,m,d]=dinDay.split('-').map(Number),lbl=dinDay===today?'Hoy':fd(new Date(y,m-1,d).getTime());
   const del=ordersArr().filter(o=>o.status==='entregado'&&o.doneAt&&dayStr(o.doneAt)===dinDay).sort((a,b)=>a.doneAt-b.doneAt);
   const sum=a=>a.reduce((t,o)=>t+(hasImp(o)?o.importe:0),0),by=k=>del.filter(o=>(o.pago||'')===k);
-  const rends=Object.entries(D.rendiciones||{}).map(([id,r])=>({id,...r})).filter(r=>r.day===dinDay).sort((a,b)=>a.at-b.at);
-  const drv=[...new Set(del.map(o=>nm(o.driver)).concat(rends.map(r=>r.driver)))].filter(Boolean);
+  const allR=Object.entries(D.rendiciones||{}).map(([id,r])=>({id,...r})).filter(r=>r.day===dinDay).sort((a,b)=>a.at-b.at),rends=allR.filter(r=>r.tipo!=='fondo'),fondos=allR.filter(r=>r.tipo==='fondo');
+  const drv=[...new Set(del.map(o=>nm(o.driver)).concat(allR.map(r=>r.driver)))].filter(Boolean);
   const line=(k,v,b)=>`<div class="it"><div class="b">${k}</div><b style="${b||''}">${v}</b></div>`;
   let h=`<div class="card"><div class="ch"><b>💰 Dinero del reparto</b><span class="cnt">${lbl}</span></div>
   <div style="padding:10px 14px" class="row"><button class="sm" data-dd="-1" style="flex:0 0 46px">‹</button><input type="date" id="dinD" value="${dinDay}" max="${today}" style="padding:8px"><button class="sm" data-dd="1" style="flex:0 0 46px" ${dinDay>=today?'disabled':''}>›</button></div>
   ${line(`<b>Total entregado</b> <span class="cnt">(${del.length} pedidos)</span>`,money(sum(del)),'font-size:20px')}
-  ${line(PAGOS.efectivo,money(sum(by('efectivo'))),'color:var(--ok)')}${line(PAGOS.transferencia,money(sum(by('transferencia'))))}${line(PAGOS.cuenta,money(sum(by('cuenta'))),'color:#d97706')}${line(PAGOS.sin_cobro,money(sum(by('sin_cobro'))))}
+  ${line(PAGOS.efectivo,money(sum(by('efectivo'))),'color:var(--ok)')}${line(PAGOS.transferencia,money(sum(by('transferencia'))))}${line(PAGOS.cuenta,money(sum(by('cuenta'))),'color:#d97706')}${line(PAGOS.pos,money(sum(by('pos'))))}
   ${by('').length?line('⚠️ Sin forma de pago',`${by('').length} · ${money(sum(by('')))}`,'color:#dc2626'):''}${del.filter(o=>!hasImp(o)).length?line('⚠️ Sin importe',`${del.filter(o=>!hasImp(o)).length} ${del.filter(o=>!hasImp(o)).length===1?'pedido':'pedidos'}`,'color:#dc2626'):''}</div>`;
-  h+=`<div class="card"><div class="ch"><b>🚚 Rendición de los choferes</b></div>${drv.length?drv.map(dn=>{
-    const ef=sum(del.filter(o=>same(o.driver,dn)&&o.pago==='efectivo')),rd=rends.filter(r=>same(r.driver,dn)).reduce((t,r)=>t+(+r.monto||0),0),df=Math.round((rd-ef)*100)/100;
-    const st=!rd?`<span style="color:#d97706;font-weight:700">Debe rendir ${money(ef)}</span>`:df===0?`<span style="color:var(--ok);font-weight:700">✓ Rindió justo</span>`:df>0?`<span style="color:var(--blue);font-weight:700">Sobran ${money(df)}</span>`:`<span style="color:#dc2626;font-weight:700">Faltan ${money(-df)}</span>`;
-    return`<div class="it"><div class="b"><div class="t">${esc(dn)}</div><div class="d">💵 cobró ${money(ef)} · rindió ${money(rd)}</div><div style="margin-top:3px">${st}</div></div><button class="sm pri" data-rend="${esc(dn)}">Anotar</button></div>`}).join(''):'<p class="cnt" style="padding:0 14px 14px">No hubo entregas ese día.</p>'}</div>`;
-  if(rends.length)h+=`<div class="card"><div class="ch"><b>🧾 Rendiciones anotadas</b></div>${rends.map(r=>`<div class="it"><span class="cnt" style="min-width:42px">${hhmm(r.at)}</span><div class="b"><div class="t">${esc(r.driver)} · ${money(+r.monto||0)}</div><div class="d">esperado ${money(+r.esperado||0)} · anotó ${esc(String(r.by||'').split('@')[0])}${r.nota?' · '+esc(r.nota):''}</div></div></div>`).join('')}</div>`;
+  h+=`<div class="card"><div class="ch"><b>🚚 Rendición de los choferes</b><button class="sm" id="dinFondo">🪙 Dar cambio</button></div>${drv.length?drv.map(dn=>{
+    const ef=sum(del.filter(o=>same(o.driver,dn)&&o.pago==='efectivo')),fo=fondos.filter(r=>same(r.driver,dn)).reduce((t,r)=>t+(+r.monto||0),0),ex=Math.round((ef+fo)*100)/100,rd=rends.filter(r=>same(r.driver,dn)).reduce((t,r)=>t+(+r.monto||0),0),df=Math.round((rd-ex)*100)/100;
+    const st=!rd?`<span style="color:#d97706;font-weight:700">Debe rendir ${money(ex)}</span>`:df===0?`<span style="color:var(--ok);font-weight:700">✓ Rindió justo</span>`:df>0?`<span style="color:var(--blue);font-weight:700">Sobran ${money(df)}</span>`:`<span style="color:#dc2626;font-weight:700">Faltan ${money(-df)}</span>`;
+    return`<div class="it"><div class="b"><div class="t">${esc(dn)}</div><div class="d">${fo?`🪙 cambio ${money(fo)} · `:''}💵 cobró ${money(ef)} · rindió ${money(rd)}</div><div style="margin-top:3px">${st}</div></div><button class="sm pri" data-rend="${esc(dn)}">Anotar</button></div>`}).join(''):'<p class="cnt" style="padding:0 14px 14px">No hubo entregas ese día.</p>'}</div>`;
+  if(allR.length)h+=`<div class="card"><div class="ch"><b>🧾 Cambio y rendiciones anotadas</b></div>${allR.map(r=>`<div class="it"><span class="cnt" style="min-width:42px">${hhmm(r.at)}</span><div class="b"><div class="t">${r.tipo==='fondo'?'🪙 Cambio a ':''}${esc(r.driver)} · ${money(+r.monto||0)}</div><div class="d">${r.tipo==='fondo'?'':`esperado ${money(+r.esperado||0)} · `}anotó ${esc(String(r.by||'').split('@')[0])}${r.nota?' · '+esc(r.nota):''}</div></div></div>`).join('')}</div>`;
   h+=`<div class="card"><div class="ch"><b>📋 Detalle de cobros</b><span class="cnt">${del.length}</span></div>${del.length?del.map(o=>`<div class="it"><span class="cnt" style="min-width:42px">${hhmm(o.doneAt)}</span><div class="b"><div class="t">${esc(o.name)}</div><div class="d">${esc(nm(o.driver)||'')} · ${pagoTxt(o)||'⚠️ sin forma de pago'}${o.pagoPlan&&o.pago&&o.pagoPlan!==o.pago?' (había dicho '+PAGOS[o.pagoPlan].replace(/^\S+\s/,'')+')':''}</div></div><b>${hasImp(o)?money(o.importe):'—'}</b><button class="ghost sm" data-ep="${o.id}">✏️</button></div>`).join(''):''}</div>`;
   $('dinBox').innerHTML=h;
 }
@@ -483,10 +483,20 @@ $('dinBox').addEventListener('change',e=>{if(e.target.id==='dinD'&&e.target.valu
 $('dinBox').addEventListener('click',e=>{
   const dd=e.target.closest('[data-dd]');if(dd){const[y,m,d]=dinDay.split('-').map(Number);dinDay=dayStr(new Date(y,m-1,d+(+dd.dataset.dd)).getTime());if(dinDay>dayStr(Date.now()))dinDay=dayStr(Date.now());renderDin();return}
   const ep=e.target.closest('[data-ep]');if(ep){editMsg(ep.dataset.ep);return}
-  const rb=e.target.closest('[data-rend]');if(rb){const dn=rb.dataset.rend,del=ordersArr().filter(o=>o.status==='entregado'&&o.doneAt&&dayStr(o.doneAt)===dinDay&&same(o.driver,dn)&&o.pago==='efectivo'),ef=del.reduce((t,o)=>t+(hasImp(o)?o.importe:0),0),rd=Object.values(D.rendiciones||{}).filter(r=>r.day===dinDay&&same(r.driver,dn)).reduce((t,r)=>t+(+r.monto||0),0),falta=Math.max(0,Math.round((ef-rd)*100)/100);
-    openSheet(`<h3><span>🧾 Rendición · ${esc(dn)}</span><button class="x" data-close aria-label="Cerrar">✕</button></h3><p class="cnt">Efectivo cobrado: <b>${money(ef)}</b>${rd?` · ya rindió ${money(rd)}`:''}</p>
+  if(e.target.closest('#dinFondo')){const ds=drivers();
+    openSheet(`<h3><span>🪙 Dinero de cambio</span><button class="x" data-close aria-label="Cerrar">✕</button></h3><p class="cnt">Lo que se le da al chofer para tener vuelto. Se suma a lo que tiene que rendir.</p>
+    <label>🚚 Chofer</label><select id="fdD">${ds.map(d=>`<option value="${esc(d)}">${esc(d)}</option>`).join('')}<option value="__otro">Otro…</option></select><input id="fdO" placeholder="Nombre del chofer" style="display:none;margin-top:8px">
+    <label>¿Cuánto se le dio?</label><input id="fdM" inputmode="decimal" placeholder="Ej: 1000" style="font-size:24px">
+    <label>Nota (opcional)</label><input id="fdN">
+    <div class="sbar"><button class="pri w" id="fdS">Guardar</button></div>`);
+    if(!ds.length){$('fdD').value='__otro';$('fdO').style.display=''}
+    $('fdD').onchange=()=>{$('fdO').style.display=$('fdD').value==='__otro'?'':'none'};
+    $('fdS').onclick=()=>{const dn=$('fdD').value==='__otro'?nm($('fdO').value.trim()):$('fdD').value,mo=parseImp($('fdM').value);if(!dn){toast('Elegí el chofer');return}if(mo==null){toast('Escribí el monto');return}
+      put('rendiciones',uid(),{tipo:'fondo',driver:dn,day:dinDay,monto:mo,at:Date.now(),by:userEmail,nota:$('fdN').value.trim()});closeSheet();toast('🪙 Cambio anotado')};return}
+  const rb=e.target.closest('[data-rend]');if(rb){const dn=rb.dataset.rend,del=ordersArr().filter(o=>o.status==='entregado'&&o.doneAt&&dayStr(o.doneAt)===dinDay&&same(o.driver,dn)&&o.pago==='efectivo'),ef0=del.reduce((t,o)=>t+(hasImp(o)?o.importe:0),0),rr=Object.values(D.rendiciones||{}).filter(r=>r.day===dinDay&&same(r.driver,dn)),fo=rr.filter(r=>r.tipo==='fondo').reduce((t,r)=>t+(+r.monto||0),0),ef=Math.round((ef0+fo)*100)/100,rd=rr.filter(r=>r.tipo!=='fondo').reduce((t,r)=>t+(+r.monto||0),0),falta=Math.max(0,Math.round((ef-rd)*100)/100);
+    openSheet(`<h3><span>🧾 Rendición · ${esc(dn)}</span><button class="x" data-close aria-label="Cerrar">✕</button></h3><p class="cnt">${fo?`Cambio que llevó: <b>${money(fo)}</b> + efectivo cobrado: <b>${money(ef0)}</b> = <b>${money(ef)}</b>`:`Efectivo cobrado: <b>${money(ef)}</b>`}${rd?` · ya rindió ${money(rd)}`:''}</p>
     <label>¿Cuánto entrega ahora?</label><input id="rdM" inputmode="decimal" value="${falta?String(falta).replace('.',','):''}" style="font-size:24px">
-    <label>Nota (opcional)</label><input id="rdN" placeholder="Ej: le di $500 de cambio a la mañana">
+    <label>Nota (opcional)</label><input id="rdN" placeholder="Opcional">
     <div class="sbar"><button class="pri w" id="rdS">Guardar rendición</button></div>`);
     $('rdS').onclick=()=>{const mo=parseImp($('rdM').value);if(mo==null){toast('Escribí el monto');return}put('rendiciones',uid(),{driver:dn,day:dinDay,monto:mo,esperado:ef,at:Date.now(),by:userEmail,nota:$('rdN').value.trim()});closeSheet();toast('🧾 Rendición guardada')}}
 });
@@ -591,7 +601,7 @@ function buildBackup(){
   const per={};os.filter(o=>o.doneAt&&(o.status==='entregado'||o.status==='no_entregado')).concat(failEvents()).forEach(o=>{const k=dayStr(o.doneAt)+'|'+(nm(o.driver)||'Sin chofer');per[k]=per[k]||[0,0];per[k][o.status==='entregado'?0:1]++});
   const res=[['Día','Chofer','Entregados','No entregados']].concat(Object.keys(per).sort().reverse().map(k=>{const[d,c]=k.split('|'),[y,m,dd]=d.split('-');return[dd+'/'+m+'/'+y,c,per[k][0],per[k][1]]}));
   const cl=[['Nombre','Dirección','Teléfono','Prioridad','Pedidos','Latitud','Longitud']].concat(Object.values(D.clients).sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(c=>[c.name||'',c.addr||'',c.tel||'',c.prio?'Sí':'',c.uses||0,hasLL(c)?c.lat:'',hasLL(c)?c.lng:'']));
-  const rn=[['Día','Hora','Chofer','Monto rendido','Efectivo esperado','Anotó','Nota']].concat(Object.values(D.rendiciones||{}).sort((a,b)=>a.at-b.at).map(r=>[fd(r.at),hhmm(r.at),r.driver||'',+r.monto||0,+r.esperado||0,String(r.by||'').split('@')[0],r.nota||'']));
+  const rn=[['Día','Hora','Chofer','Tipo','Monto','Efectivo esperado','Anotó','Nota']].concat(Object.values(D.rendiciones||{}).sort((a,b)=>a.at-b.at).map(r=>[fd(r.at),hhmm(r.at),r.driver||'',r.tipo==='fondo'?'Cambio entregado':'Rendición',+r.monto||0,r.tipo==='fondo'?'':(+r.esperado||0),String(r.by||'').split('@')[0],r.nota||'']));
   return[{name:'Pedidos',rows:ped},{name:'Rendiciones',rows:rn},{name:'Resumen por día',rows:res},{name:'Clientes',rows:cl}];
 }
 function idb(){return new Promise((ok,ko)=>{const r=indexedDB.open('reparto',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)})}
@@ -734,7 +744,7 @@ let pkAdded=0;
 function pickHtml(){const ds=drivers();if(pkTo&&!ds.includes(pkTo))pkTo='';const more=pkKind!=='entrega'||!!pkTo;
   return `<h3><span>Nuevo pedido</span><button class="x" data-close aria-label="Cerrar">✕</button></h3>
   <input id="pkImp" inputmode="decimal" placeholder="💲 Importe del pedido (opcional)" autocomplete="off">
-  <select id="pkPago" style="margin-top:8px"><option value="">💳 Forma de pago (opcional)</option><option value="efectivo">💵 Efectivo</option><option value="transferencia">📲 Transferencia</option><option value="cuenta">📒 Cuenta corriente</option></select>
+  <select id="pkPago" style="margin-top:8px"><option value="">💳 Forma de pago (opcional)</option><option value="efectivo">💵 Efectivo</option><option value="transferencia">📲 Transferencia</option><option value="cuenta">📒 Cuenta corriente</option><option value="pos">💳 POS (tarjeta)</option></select>
   <input id="pkS" placeholder="🔍 Buscar cliente (nombre o dirección)" autocomplete="off" style="margin-top:8px">
   <details id="pkMore" ${more?'open':''} style="margin-top:8px"><summary style="cursor:pointer;color:var(--blue);font-weight:600;padding:8px 2px">＋ Mensaje, hora, prioridad o mandarlo a un chofer</summary>
   <div class="row"><select id="pkKind"><option value="entrega" ${pkKind==='entrega'?'selected':''}>📦 Entrega</option><option value="retiro" ${pkKind==='retiro'?'selected':''}>📥 Retiro / levantar algo</option></select>
