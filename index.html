@@ -994,6 +994,7 @@ function payThen(id,after){const o=D.orders[id];if(!o)return;
   <button class="ghost w sm" id="pyV" style="margin-top:10px">💵 Calcular vuelto</button>`);
   $('pyV').onclick=()=>{const c=D.orders[id],i=parseImp($('pyI').value);if(c&&i!=null&&i!==c.importe)put('orders',id,{...c,importe:i});vueltoSheet(id)};
   $('shp').querySelectorAll('[data-pay]').forEach(b=>b.onclick=()=>{const c=D.orders[id];if(!c){closeSheet();return}const i=parseImp($('pyI').value);
+    if(i==null&&!hasImp(c)&&b.dataset.pay!=='pagado'){toast('💲 Escribí el importe antes de marcar cómo pagó');$('pyI').style.outline='3px solid #dc2626';$('pyI').focus();return}
     put('orders',id,{...c,status:'entregado',reason:'',doneAt:Date.now(),pago:b.dataset.pay,pagoPlan:c.pagoPlan??c.pago??'',importe:i!=null?i:(c.importe??null)});
     closeSheet();toast('✅ Entregado · '+PAGOS[b.dataset.pay]);if(after)after()})}
 function finish(id,status,reason){const o=D.orders[id];if(!o)return;
