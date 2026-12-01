@@ -408,8 +408,8 @@ function alertsFor(id,o,prev){
   if(!ntCfg().on||!o)return;
   if(!prev&&(o.status==='pendiente'||o.status==='en_reparto')&&o.created&&Date.now()-o.created<15*60000){
     const imp=hasImp(o)?money(o.importe):'';
-    pcAlert('nw',`📦 Pedido pronto: ${o.name}`,`${imp?'Importe '+imp+' · ':''}${o.addr||''}${o.note?' · '+o.note:''}`,
-      `<div style="font-size:46px">📦</div><div style="font-size:22px;font-weight:800">Pedido pronto</div><div style="font-size:24px;margin-top:6px">${esc(o.name)}</div><div class="cnt">${esc(o.addr||'')}</div>${imp?`<div style="font-size:36px;font-weight:800;color:var(--ok);margin-top:8px">💲 ${imp}</div><div class="cnt">Si paga en efectivo, armá el vuelto</div>`:''}${o.note?`<div class="nt" style="margin-top:8px">📝 ${esc(o.note)}</div>`:''}`);
+    pcAlert('nw',`📦 Pedido pronto: ${o.name}`,`${imp?'Importe '+imp+' · ':''}${o.pago?pagoTxt(o).replace(/^\S+\s/,'')+' · ':''}${vueltoOf(o)?'Cambio de '+money(+o.pagaCon)+' → vuelto '+money(vueltoOf(o))+' · ':''}${o.addr||''}${o.note?' · '+o.note:''}`,
+      `<div style="font-size:46px">📦</div><div style="font-size:22px;font-weight:800">Pedido pronto</div><div style="font-size:24px;margin-top:6px">${esc(o.name)}</div><div class="cnt">${esc(o.addr||'')}</div>${imp?`<div style="font-size:36px;font-weight:800;color:var(--ok);margin-top:8px">💲 ${imp}</div>`:''}${o.pago?`<div style="font-size:20px;font-weight:700;margin-top:4px">${pagoTxt(o)}</div>`:''}${vueltoOf(o)?`<div style="font-size:20px;margin-top:8px">💵 Cambio de <b>${money(+o.pagaCon)}</b></div><div style="font-size:34px;font-weight:800;color:#d97706">Armar vuelto ${money(vueltoOf(o))}</div>`:(imp&&(!o.pago||o.pago==='efectivo')?'<div class="cnt">Si paga en efectivo, armá el vuelto</div>':'')}${o.note?`<div class="nt" style="margin-top:8px">📝 ${esc(o.note)}</div>`:''}`);
     return}
   if(prev&&prev.status==='en_reparto'&&prev.driver&&(o.status==='entregado'||(o.status==='pendiente'&&failsOf(o).length>failsOf(prev).length))){
     const drv=nm(prev.driver),left=Object.entries(D.orders).filter(([k,x])=>k!==id&&x.status==='en_reparto'&&same(x.driver,drv)).length;
