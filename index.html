@@ -250,7 +250,7 @@ function parseImp(v){let t=String(v??'').replace(/[$\s]/g,'').replace(/^U\$?S?/i
   const n=parseFloat(t);return isFinite(n)&&n>=0?Math.round(n*100)/100:null}
 const money=n=>'$ '+Number(n).toLocaleString('es-UY',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2});
 const hasImp=o=>o&&typeof o.importe==='number';
-const PAGOS={efectivo:'💵 Efectivo',transferencia:'📲 Transferencia',cuenta:'📒 Cuenta corriente',pos:'💳 POS (tarjeta)',consignacion:'🤝 Consignación'};
+const PAGOS={efectivo:'💵 Efectivo',transferencia:'📲 Transferencia',cuenta:'📒 Cuenta corriente',pos:'💳 POS (tarjeta)',consignacion:'🤝 Consignación',pagado:'✅ Ya pagó'};
 const pagoTxt=o=>o&&o.pago&&PAGOS[o.pago]?PAGOS[o.pago]:'';
 const aRendir=o=>Math.round(((o.pago==='efectivo'&&hasImp(o)?o.importe:0)+vueltoOf(o))*100)/100;
 const vueltoOf=o=>(o&&+o.pagaCon>0&&hasImp(o))?Math.max(0,Math.round((+o.pagaCon-o.importe)*100)/100):0;
@@ -471,12 +471,12 @@ function renderDin(){
   let h=`<div class="card"><div class="ch"><b>💰 Dinero del reparto</b><span class="cnt">${lbl}</span></div>
   <div style="padding:10px 14px" class="row"><button class="sm" data-dd="-1" style="flex:0 0 46px">‹</button><input type="date" id="dinD" value="${dinDay}" max="${today}" style="padding:8px"><button class="sm" data-dd="1" style="flex:0 0 46px" ${dinDay>=today?'disabled':''}>›</button></div>
   ${line(`<b>Total entregado</b> <span class="cnt">(${del.length} pedidos)</span>`,money(sum(del)),'font-size:20px')}
-  ${line(PAGOS.efectivo,money(sum(by('efectivo'))),'color:var(--ok)')}${line(PAGOS.transferencia,money(sum(by('transferencia'))))}${line(PAGOS.cuenta,money(sum(by('cuenta'))),'color:#d97706')}${line(PAGOS.pos,money(sum(by('pos'))))}${line(PAGOS.consignacion,money(sum(by('consignacion'))))}
+  ${line(PAGOS.efectivo,money(sum(by('efectivo'))),'color:var(--ok)')}${line(PAGOS.transferencia,money(sum(by('transferencia'))))}${line(PAGOS.cuenta,money(sum(by('cuenta'))),'color:#d97706')}${line(PAGOS.pos,money(sum(by('pos'))))}${line(PAGOS.consignacion,money(sum(by('consignacion'))))}${line(PAGOS.pagado,money(sum(by('pagado'))))}
   ${by('').length?line('⚠️ Sin forma de pago',`${by('').length} · ${money(sum(by('')))}`,'color:#dc2626'):''}${del.filter(o=>!hasImp(o)).length?line('⚠️ Sin importe',`${del.filter(o=>!hasImp(o)).length} ${del.filter(o=>!hasImp(o)).length===1?'pedido':'pedidos'}`,'color:#dc2626'):''}</div>`;
   {const ini=caja?(+caja.monto||0):0,out=ordersArr().filter(o=>vueltoOf(o)&&((o.status==='entregado'&&o.doneAt&&dayStr(o.doneAt)===dinDay)||(dinDay===today&&o.status==='en_reparto'))).reduce((t,o)=>t+vueltoOf(o),0),inn=del.reduce((t,o)=>t+(o.rendidoAt?(+o.rendidoMonto||0):0),0),tot=Math.round((ini-out+inn)*100)/100;
   h+=`<div class="card"><div class="ch"><b>🗃️ Caja del reparto</b><button class="sm ${caja?'ghost':'pri'}" id="cajaIni">${caja?'✏️ Plata inicial':'Poner plata inicial'}</button></div>
   ${line('Plata inicial',caja?money(ini):'<span class="cnt">sin poner</span>')}${out?line('− Vueltos que se llevaron los choferes',money(out),'color:#dc2626'):''}${line('＋ Lo que rindieron los choferes',money(inn),'color:var(--ok)')}
-  ${line('<b>Tiene que haber en caja</b>',money(tot),'font-size:22px')}<p class="cnt" style="padding:0 14px 12px;margin:0">Transferencias, POS, cuenta corriente y consignación no entran en la caja.</p></div>`}
+  ${line('<b>Tiene que haber en caja</b>',money(tot),'font-size:22px')}<p class="cnt" style="padding:0 14px 12px;margin:0">Solo entra el efectivo que cobran los choferes. Lo que ya se pagó en el súper, transferencias, POS, cuenta corriente y consignación no entran.</p></div>`}
   h+=drv.length?drv.map(dn=>{const mine=del.filter(o=>same(o.driver,dn)),tot=mine.reduce((t,o)=>t+aRendir(o),0),rd=mine.reduce((t,o)=>t+(o.rendidoAt?(+o.rendidoMonto||0):0),0),pend=mine.filter(o=>aRendir(o)>0&&!o.rendidoAt);
     return`<div class="card"><div class="ch"><b>🚚 ${esc(dn)} · rendición</b><span class="cnt">${pend.length?`<b style="color:#d97706">faltan ${pend.length} ${pend.length===1?'pedido':'pedidos'}</b>`:'<b style="color:var(--ok)">✓ al día</b>'}</span></div>
     <div class="it"><div class="b"><div class="d">Tiene que rendir ${money(tot)} · rindió ${money(rd)}</div></div></div>
@@ -767,7 +767,7 @@ let pkAdded=0;
 function pickHtml(){const ds=drivers();if(pkTo&&!ds.includes(pkTo))pkTo='';const more=pkKind!=='entrega'||!!pkTo;
   return `<h3><span>Nuevo pedido</span><button class="x" data-close aria-label="Cerrar">✕</button></h3>
   <input id="pkImp" inputmode="decimal" placeholder="💲 Importe del pedido (opcional)" autocomplete="off">
-  <select id="pkPago" style="margin-top:8px"><option value="">💳 Forma de pago (opcional)</option><option value="efectivo">💵 Efectivo</option><option value="transferencia">📲 Transferencia</option><option value="cuenta">📒 Cuenta corriente</option><option value="pos">💳 POS (tarjeta)</option><option value="consignacion">🤝 Consignación</option></select>
+  <select id="pkPago" style="margin-top:8px"><option value="">💳 Forma de pago (opcional)</option><option value="efectivo">💵 Efectivo</option><option value="transferencia">📲 Transferencia</option><option value="cuenta">📒 Cuenta corriente</option><option value="pos">💳 POS (tarjeta)</option><option value="consignacion">🤝 Consignación</option><option value="pagado">✅ Ya pagó</option></select>
   <input id="pkCon" inputmode="decimal" placeholder="💵 Cambio de… (con cuánto paga el cliente, opcional)" autocomplete="off" style="margin-top:8px">
   <input id="pkS" placeholder="🔍 Buscar cliente (nombre o dirección)" autocomplete="off" style="margin-top:8px">
   <details id="pkMore" ${more?'open':''} style="margin-top:8px"><summary style="cursor:pointer;color:var(--blue);font-weight:600;padding:8px 2px">＋ Mensaje, hora, prioridad o mandarlo a un chofer</summary>
