@@ -766,7 +766,7 @@ let pkTo='',pkKind='entrega';
 let pkAdded=0;
 function pickHtml(){const ds=drivers();if(pkTo&&!ds.includes(pkTo))pkTo='';const more=pkKind!=='entrega'||!!pkTo;
   return `<h3><span>Nuevo pedido</span><button class="x" data-close aria-label="Cerrar">✕</button></h3>
-  <input id="pkImp" inputmode="decimal" placeholder="💲 Importe del pedido (opcional)" autocomplete="off">
+  <input id="pkImp" inputmode="decimal" placeholder="💲 Importe del pedido (obligatorio)" autocomplete="off">
   <select id="pkPago" style="margin-top:8px"><option value="">💳 Forma de pago (opcional)</option><option value="efectivo">💵 Efectivo</option><option value="transferencia">📲 Transferencia</option><option value="cuenta">📒 Cuenta corriente</option><option value="pos">💳 POS (tarjeta)</option><option value="consignacion">🤝 Consignación</option><option value="pagado">✅ Ya pagó</option></select>
   <input id="pkCon" inputmode="decimal" placeholder="💵 Cambio de… (con cuánto paga el cliente, opcional)" autocomplete="off" style="margin-top:8px">
   <input id="pkS" placeholder="🔍 Buscar cliente (nombre o dirección)" autocomplete="off" style="margin-top:8px">
@@ -790,15 +790,16 @@ function createOrder(base,opts){opts=opts||{};const id=uid(),now=Date.now();
   put('orders',id,{cid:base.cid||'',name:base.name,addr:base.addr||'',tel:base.tel||'',lat:base.lat??null,lng:base.lng??null,prio:!!base.prio||!!opts.prio,kind:opts.kind||'entrega',note:opts.note||'',hora:opts.hora||'',importe:opts.importe??null,pagaCon:opts.pagaCon??null,pago:opts.pago||'',pagoPlan:opts.pago||'',
     status:opts.to?'en_reparto':'pendiente',driver:opts.to||'',takenAt:opts.to?now:0,sentByOffice:!!opts.to,created:now,doneAt:0,reason:''});
   toast(opts.to?`🚚 Enviado a ${opts.to} ✓`:'Pedido agregado ✓');return id}
+function faltaImp(o){if(!o||o.kind==='retiro'||o.importe!=null)return false;toast('💲 Escribí el importe del pedido');const i=$('pkImp');if(i){i.style.outline='3px solid #dc2626';i.focus()}return true}
 function newOrder(cid,opts){const c=D.clients[cid];put('clients',cid,{...c,uses:(c.uses||0)+1});return createOrder({cid,...c},opts)}
 $('addOrder').onclick=()=>{pkAdded=0;openSheet(pickHtml());renderPick();$('pkS').oninput=renderPick;
-  $('pkKind').onchange=e=>pkKind=e.target.value;$('pkTo').onchange=e=>pkTo=e.target.value;
+  $('pkKind').onchange=e=>pkKind=e.target.value;$('pkImp').oninput=()=>$('pkImp').style.outline='';$('pkTo').onchange=e=>pkTo=e.target.value;
   setForm({t:'pick'});
-  $('pkL').onclick=e=>{const p=e.target.closest('[data-pk]');if(!p)return;const c=D.clients[p.dataset.pk];newOrder(p.dataset.pk,orderOpts());pkAdded++;
+  $('pkL').onclick=e=>{const p=e.target.closest('[data-pk]');if(!p)return;if(faltaImp(orderOpts()))return;const c=D.clients[p.dataset.pk];newOrder(p.dataset.pk,orderOpts());pkAdded++;
     $('pkNote').value='';$('pkHora').value='';$('pkPrio').checked=false;$('pkImp').value='';$('pkPago').value='';if($('pkCon'))$('pkCon').value='';$('pkS').value='';saveDraft();renderPick();
     $('pkDone').textContent=`✓ Listo · ${pkAdded} ${pkAdded===1?'pedido cargado':'pedidos cargados'}`;$('shp').scrollTop=0;toast(`✓ Pedido para ${c?c.name:''}`)};
-  $('pkNew').onclick=()=>clientForm(null,orderOpts());
-  $('pkOnce').onclick=()=>onceForm(orderOpts())};
+  $('pkNew').onclick=()=>{if(faltaImp(orderOpts()))return;clientForm(null,orderOpts())};
+  $('pkOnce').onclick=()=>{if(faltaImp(orderOpts()))return;onceForm(orderOpts())}};
 function onceForm(opts){
   openSheet(`<h3><span>${opts.kind==='retiro'?'📥 Retiro':'📍 Lugar'} de una sola vez</span><button class="x" data-close>✕</button></h3>
   <p class="cnt">No se guarda como cliente. ${opts.to?'Va directo al recorrido de <b>'+esc(opts.to)+'</b>.':'Queda en pendientes.'}</p>
@@ -991,10 +992,10 @@ function payThen(id,after){const o=D.orders[id];if(!o)return;
   <label>💲 Importe</label><input id="pyI" inputmode="decimal" value="${hasImp(o)?String(o.importe).replace('.',','):''}" placeholder="Ej: 1250" style="font-size:22px">
   ${o.pago?`<p class="cnt" style="margin:8px 0 0">Había dicho: <b>${pagoTxt(o)}</b></p>`:''}
   <div class="pays">${Object.entries(PAGOS).map(([k,v])=>`<button data-pay="${k}" class="${o.pago===k?'sel ':''}${k==='efectivo'?'ok':''}">${v}</button>`).join('')}</div>
-  <button class="ghost w sm" id="pyV" style="margin-top:10px">💵 Calcular vuelto</button>`);
+  <button class="ghost w sm" id="pyV" style="margin-top:10px">💵 Calcular vuelto</button>`);$('pyI').oninput=()=>$('pyI').style.outline='';
   $('pyV').onclick=()=>{const c=D.orders[id],i=parseImp($('pyI').value);if(c&&i!=null&&i!==c.importe)put('orders',id,{...c,importe:i});vueltoSheet(id)};
   $('shp').querySelectorAll('[data-pay]').forEach(b=>b.onclick=()=>{const c=D.orders[id];if(!c){closeSheet();return}const i=parseImp($('pyI').value);
-    if(i==null&&!hasImp(c)&&b.dataset.pay!=='pagado'){toast('💲 Escribí el importe antes de marcar cómo pagó');$('pyI').style.outline='3px solid #dc2626';$('pyI').focus();return}
+    if(i==null&&!hasImp(c)){toast('💲 Escribí el importe antes de marcar cómo pagó');$('pyI').style.outline='3px solid #dc2626';$('pyI').focus();return}
     put('orders',id,{...c,status:'entregado',reason:'',doneAt:Date.now(),pago:b.dataset.pay,pagoPlan:c.pagoPlan??c.pago??'',importe:i!=null?i:(c.importe??null)});
     closeSheet();toast('✅ Entregado · '+PAGOS[b.dataset.pay]);if(after)after()})}
 function finish(id,status,reason){const o=D.orders[id];if(!o)return;
