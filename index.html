@@ -1013,6 +1013,7 @@ function payThen(id,after,cambio,edit){const o=D.orders[id];if(!o)return;
   <p class="cnt" style="margin:0">Poné cuánto pagó con cada forma. Tocá el nombre para completar lo que falta.</p>
   ${M.map(k=>`<div class="row" style="align-items:center;gap:8px;margin-top:8px"><button class="sm" data-fill="${k}" style="flex:1;justify-content:flex-start;font-size:16px">${PAGOS[k]}</button><input data-m="${k}" inputmode="decimal" placeholder="0" style="flex:0 0 36%;font-size:18px"></div>`).join('')}
   <div id="pDif" style="margin-top:10px;font-weight:700"></div>
+  ${edit?`<label>💵 Paga con (para el vuelto) · dejalo vacío si no hubo vuelto</label><input id="pCon" inputmode="decimal" value="${+o.pagaCon>0?String(o.pagaCon).replace('.',','):''}" placeholder="Sin vuelto" style="font-size:18px">`:''}
   <button class="ok w" id="pOk" style="margin-top:12px;font-size:19px">${edit?'💾 Guardar forma de pago':'✅ Entregado'}</button>`);
   const box=$('shp'),inp=k=>box.querySelector(`[data-m="${k}"]`),r2=n=>Math.round(n*100)/100,
     dev=()=>parseImp($('pDev').value)||0,cob=()=>base!=null?r2(base-dev()):null,tot=ex=>r2(M.filter(k=>k!==ex).reduce((t,k)=>t+(parseImp(inp(k).value)||0),0)),
@@ -1026,7 +1027,7 @@ function payThen(id,after,cambio,edit){const o=D.orders[id];if(!o)return;
   $('pOk').onclick=()=>{const c=D.orders[id];if(!c){closeSheet();return}const dv=dev(),parts=M.map(k=>({m:k,monto:parseImp(inp(k).value)||0})).filter(p=>p.monto>0);
     if(!parts.length&&!dv){toast('Poné cuánto pagó');return}
     const t=tot(),imp=base!=null?r2(base-dv):t,pago=parts.length===1?parts[0].m:'mixto';
-    if(edit){put('orders',id,{...c,pago,pagos:parts,devolucion:dv,importeOrig:base,importe:imp,pagoEdit:{at:Date.now(),by:userEmail,antes:pagoTxt(c)}});closeSheet();toast('💾 Forma de pago cambiada');if(after)after();return}
+    if(edit){const pc=$('pCon')?parseImp($('pCon').value):c.pagaCon;put('orders',id,{...c,pagaCon:pc&&pc>0?pc:null,pago,pagos:parts,devolucion:dv,importeOrig:base,importe:imp,pagoEdit:{at:Date.now(),by:userEmail,antes:pagoTxt(c)}});closeSheet();toast('💾 Forma de pago cambiada');if(after)after();return}
     put('orders',id,{...c,status:'entregado',reason:'',doneAt:Date.now(),pago,pagos:parts,devolucion:dv,importeOrig:base,importe:imp,pagoPlan:c.pagoPlan??c.pago??''});
     closeSheet();toast('✅ Entregado'+(dv?' · devolución '+money(dv):''));if(after)after()}}
 function finish(id,status,reason){const o=D.orders[id];if(!o)return;
