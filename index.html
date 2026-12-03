@@ -489,15 +489,16 @@ function renderDin(){
     <div class="it"><div class="b"><div class="d">Tiene que rendir ${money(tot)} · rindió ${money(rd)}</div></div></div>
     ${mine.map(o=>{const ar=aRendir(o),v=vueltoOf(o),df=o.rendidoAt?Math.round(((+o.rendidoMonto||0)-ar)*100)/100:0;
       const st=!ar?'<span class="cnt">nada para rendir</span>':!o.rendidoAt?`<span style="color:#d97706;font-weight:700">Debe ${money(ar)}</span>`:df===0?`<span style="color:var(--ok);font-weight:700">✓ Rindió ${money(+o.rendidoMonto)}</span>`:df>0?`<span style="color:var(--blue);font-weight:700">Rindió ${money(+o.rendidoMonto)} · sobran ${money(df)}</span>`:`<span style="color:#dc2626;font-weight:700">Rindió ${money(+o.rendidoMonto)} · faltan ${money(-df)}</span>`;
-      return`<div class="it"><span class="cnt" style="min-width:42px">${hhmm(o.doneAt)}</span><div class="b"><div class="t">${esc(o.name)}</div><div class="d">${hasImp(o)?money(o.importe):'sin importe'} · ${pagoTxt(o)||'⚠️ sin forma de pago'}${v?` · 💵 llevó vuelto ${money(v)}`:''}</div><div style="margin-top:3px">${st}</div></div>${ar?`<button class="sm ${o.rendidoAt?'ghost':'pri'}" data-rped="${o.id}">${o.rendidoAt?'✏️':'✓ Rindió'}</button>`:''}</div>`}).join('')}</div>`}).join(''):'<div class="card"><p class="cnt" style="padding:14px">No hubo entregas ese día.</p></div>';
+      return`<div class="it"><span class="cnt" style="min-width:42px">${hhmm(o.doneAt)}</span><div class="b"><div class="t">${esc(o.name)}</div><div class="d">${hasImp(o)?money(o.importe):'sin importe'} · ${pagoTxt(o)||'⚠️ sin forma de pago'}${v?` · 💵 llevó vuelto ${money(v)}`:''}</div><div style="margin-top:3px">${st}</div></div>${rol==='oficina'&&o.kind!=='retiro'?`<button class="ghost sm" data-cpg="${o.id}" title="Cambiar forma de pago">💳</button>`:''}${ar?`<button class="sm ${o.rendidoAt?'ghost':'pri'}" data-rped="${o.id}">${o.rendidoAt?'✏️':'✓ Rindió'}</button>`:''}</div>`}).join('')}</div>`}).join(''):'<div class="card"><p class="cnt" style="padding:14px">No hubo entregas ese día.</p></div>';
   if(allR.length)h+=`<div class="card"><div class="ch"><b>🧾 Cambio y rendiciones anotadas</b></div>${allR.map(r=>`<div class="it"><span class="cnt" style="min-width:42px">${hhmm(r.at)}</span><div class="b"><div class="t">${r.tipo==='fondo'?'🪙 Cambio a ':''}${esc(r.driver)} · ${money(+r.monto||0)}</div><div class="d">${r.tipo==='fondo'?'':`esperado ${money(+r.esperado||0)} · `}anotó ${esc(String(r.by||'').split('@')[0])}${r.nota?' · '+esc(r.nota):''}</div></div></div>`).join('')}</div>`;
-  h+=`<div class="card"><div class="ch"><b>📋 Detalle de cobros</b><span class="cnt">${del.length}</span></div>${del.length?del.map(o=>`<div class="it"><span class="cnt" style="min-width:42px">${hhmm(o.doneAt)}</span><div class="b"><div class="t">${esc(o.name)}</div><div class="d">${esc(nm(o.driver)||'')}${verCargo(o)} · ${pagoTxt(o)||'⚠️ sin forma de pago'}${o.pagoPlan&&o.pago&&o.pagoPlan!==o.pago?' (había dicho '+PAGOS[o.pagoPlan].replace(/^\S+\s/,'')+')':''}</div></div><b>${hasImp(o)?money(o.importe):'—'}</b><button class="ghost sm" data-ep="${o.id}">✏️</button></div>`).join(''):''}</div>`;
+  h+=`<div class="card"><div class="ch"><b>📋 Detalle de cobros</b><span class="cnt">${del.length}</span></div>${del.length?del.map(o=>`<div class="it"><span class="cnt" style="min-width:42px">${hhmm(o.doneAt)}</span><div class="b"><div class="t">${esc(o.name)}</div><div class="d">${esc(nm(o.driver)||'')}${verCargo(o)} · ${pagoTxt(o)||'⚠️ sin forma de pago'}${o.pagoPlan&&o.pago&&o.pagoPlan!==o.pago&&PAGOS[o.pagoPlan]?' (había dicho '+PAGOS[o.pagoPlan].replace(/^\S+\s/,'')+')':''}${o.pagoEdit&&rol==='oficina'?' · ✏️ cambiado por '+esc(String(o.pagoEdit.by||'').split('@')[0])+' '+hhmm(o.pagoEdit.at):''}</div></div><b>${hasImp(o)?money(o.importe):'—'}</b>${rol==='oficina'&&o.kind!=='retiro'?`<button class="ghost sm" data-cpg="${o.id}" title="Cambiar forma de pago">💳</button>`:''}<button class="ghost sm" data-ep="${o.id}">✏️</button></div>`).join(''):''}</div>`;
   $('dinBox').innerHTML=h;
 }
 $('dinBox').addEventListener('change',e=>{if(e.target.id==='dinD'&&e.target.value){dinDay=e.target.value;renderDin()}});
 $('dinBox').addEventListener('click',e=>{
   const dd=e.target.closest('[data-dd]');if(dd){const[y,m,d]=dinDay.split('-').map(Number);dinDay=dayStr(new Date(y,m-1,d+(+dd.dataset.dd)).getTime());if(dinDay>dayStr(Date.now()))dinDay=dayStr(Date.now());renderDin();return}
   const ep=e.target.closest('[data-ep]');if(ep){editMsg(ep.dataset.ep);return}
+  const cpg=e.target.closest('[data-cpg]');if(cpg){if(rol==='oficina')payThen(cpg.dataset.cpg,null,true,true);return}
   const dg=e.target.closest('[data-deleg]');if(dg){confirmBtn(dg,'¿Borrar?',()=>del('rendiciones',dg.dataset.deleg));return}
   if(e.target.closest('#cajaEg')){
     openSheet(`<h3><span>➖ Egreso de caja</span><button class="x" data-close aria-label="Cerrar">✕</button></h3>
@@ -1001,29 +1002,31 @@ function vueltoSheet(id){const o=D.orders[id];if(!o)return;const bills=[100,200,
   $('shp').querySelectorAll('[data-bill]').forEach(b=>b.onclick=()=>{const v=b.dataset.bill;if(v==='exacto')$('vP').value=$('vT').value;else{const cur=parseImp($('vP').value)||0;$('vP').value=String(cur+Number(v))}upd()});
   $('vT').onchange=()=>{const t=parseImp($('vT').value),c=D.orders[id];if(c&&t!=null&&t!==c.importe)put('orders',id,{...c,importe:t})};
   upd();setTimeout(()=>$(hasImp(o)?'vP':'vT').focus(),80)}
-function payThen(id,after,cambio){const o=D.orders[id];if(!o)return;
-  if(o.kind==='retiro'){finish(id,'entregado');if(after)after();return}
-  if(!cambio&&o.pago&&PAGOS[o.pago]){put('orders',id,{...o,status:'entregado',reason:'',doneAt:Date.now(),pagoPlan:o.pagoPlan??o.pago});closeSheet();toast('✅ Entregado');if(after)after();return}
+function payThen(id,after,cambio,edit){const o=D.orders[id];if(!o)return;
+  if(!edit&&o.kind==='retiro'){finish(id,'entregado');if(after)after();return}
+  if(!cambio&&!edit&&o.pago&&PAGOS[o.pago]){put('orders',id,{...o,status:'entregado',reason:'',doneAt:Date.now(),pagoPlan:o.pagoPlan??o.pago});closeSheet();toast('✅ Entregado');if(after)after();return}
   const M=['efectivo','transferencia','cuenta','pos','consignacion','pagado'],base=hasImp(o)?(typeof o.importeOrig==='number'?o.importeOrig:o.importe):null;
   openSheet(`<h3><span>✅ ¿Cómo pagó ${esc(String(o.name||'').split(' ')[0])}?</span><button class="x" data-close aria-label="Cerrar">✕</button></h3>
-  <p class="cnt" style="margin:0">${base!=null?'Pedido: <b>'+money(base)+'</b>':'Pedido sin importe'}${o.pago?' · había dicho '+pagoTxt(o):''}</p>
+  <p class="cnt" style="margin:0">${base!=null?'Pedido: <b>'+money(base)+'</b>':'Pedido sin importe'}${o.pago?(edit?' · ahora: ':' · había dicho ')+pagoTxt(o):''}</p>
   <label>↩️ Devolución (mercadería que devuelve el cliente)</label><input id="pDev" inputmode="decimal" placeholder="0" style="font-size:18px">
   <div id="pCob" style="font-size:22px;font-weight:800;margin:10px 0 4px"></div>
   <p class="cnt" style="margin:0">Poné cuánto pagó con cada forma. Tocá el nombre para completar lo que falta.</p>
   ${M.map(k=>`<div class="row" style="align-items:center;gap:8px;margin-top:8px"><button class="sm" data-fill="${k}" style="flex:1;justify-content:flex-start;font-size:16px">${PAGOS[k]}</button><input data-m="${k}" inputmode="decimal" placeholder="0" style="flex:0 0 36%;font-size:18px"></div>`).join('')}
   <div id="pDif" style="margin-top:10px;font-weight:700"></div>
-  <button class="ok w" id="pOk" style="margin-top:12px;font-size:19px">✅ Entregado</button>`);
+  <button class="ok w" id="pOk" style="margin-top:12px;font-size:19px">${edit?'💾 Guardar forma de pago':'✅ Entregado'}</button>`);
   const box=$('shp'),inp=k=>box.querySelector(`[data-m="${k}"]`),r2=n=>Math.round(n*100)/100,
     dev=()=>parseImp($('pDev').value)||0,cob=()=>base!=null?r2(base-dev()):null,tot=ex=>r2(M.filter(k=>k!==ex).reduce((t,k)=>t+(parseImp(inp(k).value)||0),0)),
     upd=()=>{const c=cob(),t=tot();$('pCob').textContent=c!=null?'A cobrar: '+money(c):'';const d=c!=null?r2(t-c):0;
       $('pDif').innerHTML=c==null?(t?'Suma: '+money(t):''):d===0?`<span style="color:var(--ok)">✓ Suma ${money(t)}</span>`:`<span style="color:#d97706">⚠️ Suma ${money(t)} · ${d<0?'faltan':'sobran'} ${money(Math.abs(d))}</span>`};
-  if(base!=null&&o.pago&&M.includes(o.pago))inp(o.pago).value=String(base).replace('.',',');
+  if(edit&&Array.isArray(o.pagos)&&o.pagos.length){o.pagos.forEach(p=>{if(M.includes(p.m))inp(p.m).value=String(p.monto).replace('.',',')});if(+o.devolucion>0)$('pDev').value=String(o.devolucion).replace('.',',')}
+  else if(base!=null&&o.pago&&M.includes(o.pago))inp(o.pago).value=String(base).replace('.',',');
   box.querySelectorAll('[data-m]').forEach(i=>i.oninput=upd);$('pDev').oninput=upd;
   box.querySelectorAll('[data-fill]').forEach(b=>b.onclick=()=>{const k=b.dataset.fill,c=cob();if(c==null){inp(k).focus();return}inp(k).value=String(Math.max(0,r2(c-tot(k)))).replace('.',',');upd()});
   upd();
   $('pOk').onclick=()=>{const c=D.orders[id];if(!c){closeSheet();return}const dv=dev(),parts=M.map(k=>({m:k,monto:parseImp(inp(k).value)||0})).filter(p=>p.monto>0);
     if(!parts.length&&!dv){toast('Poné cuánto pagó');return}
     const t=tot(),imp=base!=null?r2(base-dv):t,pago=parts.length===1?parts[0].m:'mixto';
+    if(edit){put('orders',id,{...c,pago,pagos:parts,devolucion:dv,importeOrig:base,importe:imp,pagoEdit:{at:Date.now(),by:userEmail,antes:pagoTxt(c)}});closeSheet();toast('💾 Forma de pago cambiada');if(after)after();return}
     put('orders',id,{...c,status:'entregado',reason:'',doneAt:Date.now(),pago,pagos:parts,devolucion:dv,importeOrig:base,importe:imp,pagoPlan:c.pagoPlan??c.pago??''});
     closeSheet();toast('✅ Entregado'+(dv?' · devolución '+money(dv):''));if(after)after()}}
 function finish(id,status,reason){const o=D.orders[id];if(!o)return;
