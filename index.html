@@ -441,7 +441,8 @@ function subscribe(){
     if(st==='SUBSCRIBED')loadAll().catch(()=>{});
     else if((st==='CHANNEL_ERROR'||st==='TIMED_OUT')&&!pqN())$('sync').textContent='· reconectando…'});
 }
-function startSession(user){
+function lgOff(){['lgE','lgP'].forEach(k=>{const x=$(k);if(x){x.value='';x.disabled=true}})}
+function startSession(user){lgOff();setTimeout(lgOff,1500);setTimeout(lgOff,5000);
   $('login').classList.remove('on');$('sync').textContent='· conectando…';
   const cache=lget('rep3_cache',null);if(cache){Object.assign(D,cache);applyPQ();ready=true;render();loadCfg();updSync();maybeDraft()}
   userEmail=((user&&user.email)||'').toLowerCase();isDriver=!!userEmail&&!/^(oficina|reparto|cajas|administracion)@/.test(userEmail);
@@ -541,7 +542,7 @@ function applyRol(r){
   $('who').textContent='Entraste como: '+userEmail+' ('+({oficina:'Oficina',chofer:'Chofer',reparto:'Reparto',cajas:'Cajas',administracion:'Administración'}[r]||r)+')';
   render();
 }
-function showLogin(){
+function showLogin(){['lgE','lgP'].forEach(k=>{const x=$(k);if(x)x.disabled=false});
   $('login').classList.add('on');
   const go=async()=>{let e=$('lgE').value.trim().toLowerCase();const pw=$('lgP').value;if(!e||!pw){$('lgErr').textContent='Completá usuario y contraseña.';return}
     if(!e.includes('@'))e+='@super18.uy';$('lgErr').textContent='';$('lgGo').disabled=true;$('lgGo').textContent='Entrando…';
