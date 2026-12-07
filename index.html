@@ -254,7 +254,7 @@ const PAGOS={efectivo:'💵 Efectivo',transferencia:'📲 Transferencia',cuenta:
 const pagoTxt=o=>o&&o.pago&&PAGOS[o.pago]?PAGOS[o.pago]:'';
 const aRendir=o=>Math.round(((o.pago==='efectivo'&&hasImp(o)?o.importe:0)+vueltoOf(o))*100)/100;
 const vueltoOf=o=>(o&&+o.pagaCon>0&&hasImp(o))?Math.max(0,Math.round((+o.pagaCon-o.importe)*100)/100):0;
-const msg=o=>(o.hora||o.note||hasImp(o)||o.pago)?`<div class="d2">${hasImp(o)?'<b>💲 '+money(o.importe)+'</b>'+(o.pago||o.hora||o.note?' · ':''):''}${vueltoOf(o)?'<b style="color:#d97706">💵 cambio de '+money(+o.pagaCon)+' → llevar vuelto '+money(vueltoOf(o))+'</b> · ':''}${o.pago?pagoTxt(o)+(o.hora||o.note?' · ':''):''}${o.hora?'🕐 '+esc(o.hora)+(o.note?' · ':''):''}${o.note?'📝 '+esc(o.note):''}</div>`:'';
+const msg=o=>(o.hora||o.note||hasImp(o)||o.pago)?`<div class="d2">${hasImp(o)?'<b>💲 '+money(o.importe)+'</b>'+(o.pago||o.hora||o.note?' · ':''):''}${+o.caja===2&&moneyRole()?'<b style="color:var(--blue)">🗃️ Caja 2</b> · ':''}${vueltoOf(o)?'<b style="color:#d97706">💵 cambio de '+money(+o.pagaCon)+' → llevar vuelto '+money(vueltoOf(o))+'</b> · ':''}${o.pago?pagoTxt(o)+(o.hora||o.note?' · ':''):''}${o.hora?'🕐 '+esc(o.hora)+(o.note?' · ':''):''}${o.note?'📝 '+esc(o.note):''}</div>`:'';
 const ic=o=>o&&o.kind==='retiro'?'📥 ':'';
 const hasLL=p=>p&&typeof p.lat==='number'&&typeof p.lng==='number';
 const fmtLL=p=>hasLL(p)?p.lat.toFixed(6)+', '+p.lng.toFixed(6):'';
@@ -771,12 +771,12 @@ function editMsg(id){const o=D.orders[id];if(!o)return;
   <label>📝 Mensaje para el chofer</label><textarea id="emN" rows="3" placeholder="Ej: tocar timbre 2 · cobrar en efectivo">${esc(o.note||'')}</textarea>
   <label>💲 Importe</label><input id="emI" inputmode="decimal" value="${hasImp(o)?String(o.importe).replace('.',','):''}" placeholder="Ej: 1250">
   <label>💳 Forma de pago</label><select id="emPg"><option value="">Sin indicar</option>${Object.entries(PAGOS).map(([k,v])=>`<option value="${k}" ${o.pago===k?'selected':''}>${v}</option>`).join('')}</select>
-  <label>💵 Cambio de (con cuánto paga el cliente)</label><input id="emC" inputmode="decimal" value="${+o.pagaCon>0?String(o.pagaCon).replace('.',','):''}" placeholder="Ej: 1000"><div id="emCv" class="cnt" style="margin-top:4px;font-weight:700;color:#d97706"></div>
+  <label>💵 Cambio de (con cuánto paga el cliente)</label><input id="emC" inputmode="decimal" value="${+o.pagaCon>0?String(o.pagaCon).replace('.',','):''}" placeholder="Ej: 1000"><div id="emCv" class="cnt" style="margin-top:4px;font-weight:700;color:#d97706"></div>${moneyRole()?`<label>🗃️ Caja</label><select id="emCj"><option value="1">Cobra Caja 1</option><option value="2" ${+o.caja===2?'selected':''}>Cobra Caja 2</option></select>`:''}
   <label>🕐 Hora</label><input id="emH" value="${esc(o.hora||'')}" placeholder="Ej: 10:30 · antes de las 11">
   <label class="row" style="align-items:center;gap:10px;color:var(--tx);font-size:16px;margin-top:10px"><input type="checkbox" class="chk" id="emP" ${o.prio?'checked':''} style="flex:0 0 26px"> <span>★ Con prioridad</span></label>
   ${(o.status==='pendiente'||o.status==='en_reparto')?`<label>🚚 Chofer</label><select id="emD"><option value="">Pendiente (que lo tome cualquier chofer)</option>${[...new Set([...drivers(),...(o.driver?[nm(o.driver)]:[])])].map(d=>`<option value="${esc(d)}" ${o.status==='en_reparto'&&same(o.driver,d)?'selected':''}>${esc(d)}</option>`).join('')}</select>`:''}
   <button class="pri w" id="emS" style="margin-top:14px">Guardar</button>`);
-  $('emS').onclick=()=>{const cur=D.orders[id];if(!cur){closeSheet();return}let o2={...cur,importe:parseImp($('emI').value),pagaCon:parseImp($('emC').value),pago:$('emPg').value,note:$('emN').value.trim(),hora:$('emH').value.trim(),prio:$('emP').checked,msgAt:Date.now()},t='Guardado ✓';
+  $('emS').onclick=()=>{const cur=D.orders[id];if(!cur){closeSheet();return}let o2={...cur,importe:parseImp($('emI').value),pagaCon:parseImp($('emC').value),caja:$('emCj')?+$('emCj').value:(cur.caja||1),pago:$('emPg').value,note:$('emN').value.trim(),hora:$('emH').value.trim(),prio:$('emP').checked,msgAt:Date.now()},t='Guardado ✓';
     const sel=$('emD');if(sel&&(cur.status==='pendiente'||cur.status==='en_reparto')){const d=sel.value,curD=cur.status==='en_reparto'?nm(cur.driver):'';
       if(d!==curD){if(d){o2={...o2,status:'en_reparto',driver:d,takenAt:Date.now(),sentByOffice:true,reason:'',doneAt:0};t=`🚚 Pasado a ${d} ✓`}else{o2={...o2,status:'pendiente',driver:'',takenAt:0,sentByOffice:false};t='↩ Volvió a pendientes ✓'}}
       else if(cur.driver&&cur.status==='en_reparto')t=`Mensaje enviado a ${nm(cur.driver)} ✓`}
@@ -793,6 +793,7 @@ function pickHtml(){const ds=drivers();if(pkTo&&!ds.includes(pkTo))pkTo='';const
   <input id="pkImp" inputmode="decimal" placeholder="💲 Importe del pedido (opcional)" autocomplete="off">
   <select id="pkPago" style="margin-top:8px"><option value="">💳 Forma de pago (opcional)</option><option value="efectivo">💵 Efectivo</option><option value="transferencia">📲 Transferencia</option><option value="cuenta">📒 Cuenta corriente</option><option value="pos">💳 POS (tarjeta)</option><option value="consignacion">🤝 Consignación</option><option value="pagado">✅ Ya pagó</option></select>
   <input id="pkCon" inputmode="decimal" placeholder="💵 Cambio de… (con cuánto paga el cliente, opcional)" autocomplete="off" style="margin-top:8px">
+  ${moneyRole()?'<select id="pkCaja" style="margin-top:8px"><option value="1">🗃️ Cobra Caja 1</option><option value="2">🗃️ Cobra Caja 2</option></select>':''}
   <input id="pkS" placeholder="🔍 Buscar cliente (nombre o dirección)" autocomplete="off" style="margin-top:8px">
   <details id="pkMore" ${more?'open':''} style="margin-top:8px"><summary style="cursor:pointer;color:var(--blue);font-weight:600;padding:8px 2px">＋ Mensaje, hora, prioridad o mandarlo a un chofer</summary>
   <div class="row"><select id="pkKind"><option value="entrega" ${pkKind==='entrega'?'selected':''}>📦 Entrega</option><option value="retiro" ${pkKind==='retiro'?'selected':''}>📥 Retiro / levantar algo</option></select>
@@ -804,14 +805,14 @@ function pickHtml(){const ds=drivers();if(pkTo&&!ds.includes(pkTo))pkTo='';const
   <div id="pkL"></div>
   <div class="row" style="margin-top:12px"><button id="pkNew">＋ Cliente nuevo</button><button id="pkOnce">📍 Lugar de una vez</button></div>
   <div class="sbar"><button class="pri w" id="pkDone" data-close>✓ Listo</button></div>`}
-function orderOpts(){return{kind:($('pkKind')&&$('pkKind').value)||'entrega',to:($('pkTo')&&$('pkTo').value)||'',note:($('pkNote')&&$('pkNote').value.trim())||'',hora:($('pkHora')&&$('pkHora').value.trim())||'',prio:!!($('pkPrio')&&$('pkPrio').checked),importe:$('pkImp')?parseImp($('pkImp').value):null,pago:($('pkPago')&&$('pkPago').value)||'',pagaCon:$('pkCon')?parseImp($('pkCon').value):null}}
+function orderOpts(){return{kind:($('pkKind')&&$('pkKind').value)||'entrega',to:($('pkTo')&&$('pkTo').value)||'',note:($('pkNote')&&$('pkNote').value.trim())||'',hora:($('pkHora')&&$('pkHora').value.trim())||'',prio:!!($('pkPrio')&&$('pkPrio').checked),importe:$('pkImp')?parseImp($('pkImp').value):null,pago:($('pkPago')&&$('pkPago').value)||'',pagaCon:$('pkCon')?parseImp($('pkCon').value):null,caja:$('pkCaja')?+$('pkCaja').value:1}}
 function renderPick(){
   const qv=($('pkS').value||'').trim().toLowerCase(),busy=new Set(ordersArr().filter(o=>o.status==='pendiente'||o.status==='en_reparto').map(o=>o.cid));
   const list=Object.entries(D.clients).map(([id,c])=>({id,...c})).filter(c=>!qv||(c.name+' '+(c.addr||'')).toLowerCase().includes(qv)).sort((a,b)=>(b.uses||0)-(a.uses||0)||a.name.localeCompare(b.name));
   $('pkL').innerHTML=list.length?list.map(c=>`<div class="cl" data-pk="${c.id}"><div class="b"><div><b>${c.prio?'<span class="star">★</span> ':''}${esc(c.name)}</b></div><div class="d">${esc(c.addr||'')}${busy.has(c.id)?' · ya tiene un pedido activo':''}</div></div><span style="font-size:22px;color:var(--pri);font-weight:700">＋</span></div>`).join(''):`<p class="cnt" style="padding:14px 4px">${Object.keys(D.clients).length?'No encontré ese cliente.':'Todavía no hay clientes. Cargá el primero 👇'}</p>`;
 }
 function createOrder(base,opts){opts=opts||{};const id=uid(),now=Date.now();
-  put('orders',id,{cid:base.cid||'',name:base.name,addr:base.addr||'',tel:base.tel||'',lat:base.lat??null,lng:base.lng??null,prio:!!base.prio||!!opts.prio,kind:opts.kind||'entrega',note:opts.note||'',hora:opts.hora||'',importe:opts.importe??null,pagaCon:opts.pagaCon??null,pago:opts.pago||'',pagoPlan:opts.pago||'',
+  put('orders',id,{cid:base.cid||'',name:base.name,addr:base.addr||'',tel:base.tel||'',lat:base.lat??null,lng:base.lng??null,prio:!!base.prio||!!opts.prio,kind:opts.kind||'entrega',note:opts.note||'',hora:opts.hora||'',importe:opts.importe??null,pagaCon:opts.pagaCon??null,caja:opts.caja||1,pago:opts.pago||'',pagoPlan:opts.pago||'',
     status:opts.to?'en_reparto':'pendiente',driver:opts.to||'',takenAt:opts.to?now:0,sentByOffice:!!opts.to,created:now,doneAt:0,reason:''});
   toast(opts.to?`🚚 Enviado a ${opts.to} ✓`:'Pedido agregado ✓');return id}
 function newOrder(cid,opts){const c=D.clients[cid];put('clients',cid,{...c,uses:(c.uses||0)+1});return createOrder({cid,...c},opts)}
@@ -819,7 +820,7 @@ $('addOrder').onclick=()=>{pkAdded=0;openSheet(pickHtml());renderPick();$('pkS')
   $('pkKind').onchange=e=>pkKind=e.target.value;$('pkTo').onchange=e=>pkTo=e.target.value;
   setForm({t:'pick'});
   $('pkL').onclick=e=>{const p=e.target.closest('[data-pk]');if(!p)return;const c=D.clients[p.dataset.pk];newOrder(p.dataset.pk,orderOpts());pkAdded++;
-    $('pkNote').value='';$('pkHora').value='';$('pkPrio').checked=false;$('pkImp').value='';$('pkPago').value='';if($('pkCon'))$('pkCon').value='';$('pkS').value='';saveDraft();renderPick();
+    $('pkNote').value='';$('pkHora').value='';$('pkPrio').checked=false;$('pkImp').value='';$('pkPago').value='';if($('pkCon'))$('pkCon').value='';if($('pkCaja'))$('pkCaja').value='1';$('pkS').value='';saveDraft();renderPick();
     $('pkDone').textContent=`✓ Listo · ${pkAdded} ${pkAdded===1?'pedido cargado':'pedidos cargados'}`;$('shp').scrollTop=0;toast(`✓ Pedido para ${c?c.name:''}`)};
   $('pkNew').onclick=()=>clientForm(null,orderOpts());
   $('pkOnce').onclick=()=>onceForm(orderOpts())};
