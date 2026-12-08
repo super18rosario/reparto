@@ -254,7 +254,7 @@ const PAGOS={efectivo:'💵 Efectivo',transferencia:'📲 Transferencia',cuenta:
 const pagoTxt=o=>o&&o.pago&&PAGOS[o.pago]?PAGOS[o.pago]:'';
 const aRendir=o=>Math.round(((o.pago==='efectivo'&&hasImp(o)?o.importe:0)+vueltoOf(o))*100)/100;
 const vueltoOf=o=>(o&&+o.pagaCon>0&&hasImp(o))?Math.max(0,Math.round((+o.pagaCon-o.importe)*100)/100):0;
-const msg=o=>(o.hora||o.note||hasImp(o)||o.pago)?`<div class="d2">${hasImp(o)?'<b>💲 '+money(o.importe)+'</b>'+(o.pago||o.hora||o.note?' · ':''):''}${+o.caja===2&&moneyRole()?'<b style="color:var(--blue)">🗃️ Caja 2</b> · ':''}${vueltoOf(o)?'<b style="color:#d97706">💵 cambio de '+money(+o.pagaCon)+' → llevar vuelto '+money(vueltoOf(o))+'</b> · ':''}${o.pago?pagoTxt(o)+(o.hora||o.note?' · ':''):''}${o.hora?'🕐 '+esc(o.hora)+(o.note?' · ':''):''}${o.note?'📝 '+esc(o.note):''}</div>`:'';
+const msg=o=>(o.hora||o.note||hasImp(o)||o.pago)?`<div class="d2">${hasImp(o)?'<b>💲 '+money(o.importe)+'</b>'+(o.pago||o.hora||o.note?' · ':''):''}${+o.caja===2?'<b style="color:var(--blue)">🗃️ Caja 2</b> · ':''}${vueltoOf(o)?'<b style="color:#d97706">💵 cambio de '+money(+o.pagaCon)+' → llevar vuelto '+money(vueltoOf(o))+'</b> · ':''}${o.pago?pagoTxt(o)+(o.hora||o.note?' · ':''):''}${o.hora?'🕐 '+esc(o.hora)+(o.note?' · ':''):''}${o.note?'📝 '+esc(o.note):''}</div>`:'';
 const ic=o=>o&&o.kind==='retiro'?'📥 ':'';
 const hasLL=p=>p&&typeof p.lat==='number'&&typeof p.lng==='number';
 const fmtLL=p=>hasLL(p)?p.lat.toFixed(6)+', '+p.lng.toFixed(6):'';
@@ -771,7 +771,7 @@ function editMsg(id){const o=D.orders[id];if(!o)return;
   <label>📝 Mensaje para el chofer</label><textarea id="emN" rows="3" placeholder="Ej: tocar timbre 2 · cobrar en efectivo">${esc(o.note||'')}</textarea>
   <label>💲 Importe</label><input id="emI" inputmode="decimal" value="${hasImp(o)?String(o.importe).replace('.',','):''}" placeholder="Ej: 1250">
   <label>💳 Forma de pago</label><select id="emPg"><option value="">Sin indicar</option>${Object.entries(PAGOS).map(([k,v])=>`<option value="${k}" ${o.pago===k?'selected':''}>${v}</option>`).join('')}</select>
-  <label>💵 Cambio de (con cuánto paga el cliente)</label><input id="emC" inputmode="decimal" value="${+o.pagaCon>0?String(o.pagaCon).replace('.',','):''}" placeholder="Ej: 1000"><div id="emCv" class="cnt" style="margin-top:4px;font-weight:700;color:#d97706"></div>${moneyRole()?`<label>🗃️ Caja</label><select id="emCj"><option value="1">Cobra Caja 1</option><option value="2" ${+o.caja===2?'selected':''}>Cobra Caja 2</option></select>`:''}
+  <label>💵 Cambio de (con cuánto paga el cliente)</label><input id="emC" inputmode="decimal" value="${+o.pagaCon>0?String(o.pagaCon).replace('.',','):''}" placeholder="Ej: 1000"><div id="emCv" class="cnt" style="margin-top:4px;font-weight:700;color:#d97706"></div><label>🗃️ Caja</label><select id="emCj"><option value="1">Cobra Caja 1</option><option value="2" ${+o.caja===2?'selected':''}>Cobra Caja 2</option></select>
   <label>🕐 Hora</label><input id="emH" value="${esc(o.hora||'')}" placeholder="Ej: 10:30 · antes de las 11">
   <label class="row" style="align-items:center;gap:10px;color:var(--tx);font-size:16px;margin-top:10px"><input type="checkbox" class="chk" id="emP" ${o.prio?'checked':''} style="flex:0 0 26px"> <span>★ Con prioridad</span></label>
   ${(o.status==='pendiente'||o.status==='en_reparto')?`<label>🚚 Chofer</label><select id="emD"><option value="">Pendiente (que lo tome cualquier chofer)</option>${[...new Set([...drivers(),...(o.driver?[nm(o.driver)]:[])])].map(d=>`<option value="${esc(d)}" ${o.status==='en_reparto'&&same(o.driver,d)?'selected':''}>${esc(d)}</option>`).join('')}</select>`:''}
@@ -793,7 +793,7 @@ function pickHtml(){const ds=drivers();if(pkTo&&!ds.includes(pkTo))pkTo='';const
   <input id="pkImp" inputmode="decimal" placeholder="💲 Importe del pedido (opcional)" autocomplete="off">
   <select id="pkPago" style="margin-top:8px"><option value="">💳 Forma de pago (opcional)</option><option value="efectivo">💵 Efectivo</option><option value="transferencia">📲 Transferencia</option><option value="cuenta">📒 Cuenta corriente</option><option value="pos">💳 POS (tarjeta)</option><option value="consignacion">🤝 Consignación</option><option value="pagado">✅ Ya pagó</option></select>
   <input id="pkCon" inputmode="decimal" placeholder="💵 Cambio de… (con cuánto paga el cliente, opcional)" autocomplete="off" style="margin-top:8px">
-  ${moneyRole()?'<select id="pkCaja" style="margin-top:8px"><option value="1">🗃️ Cobra Caja 1</option><option value="2">🗃️ Cobra Caja 2</option></select>':''}
+  <select id="pkCaja" style="margin-top:8px"><option value="1">🗃️ Cobra Caja 1</option><option value="2">🗃️ Cobra Caja 2</option></select>
   <input id="pkS" placeholder="🔍 Buscar cliente (nombre o dirección)" autocomplete="off" style="margin-top:8px">
   <details id="pkMore" ${more?'open':''} style="margin-top:8px"><summary style="cursor:pointer;color:var(--blue);font-weight:600;padding:8px 2px">＋ Mensaje, hora, prioridad o mandarlo a un chofer</summary>
   <div class="row"><select id="pkKind"><option value="entrega" ${pkKind==='entrega'?'selected':''}>📦 Entrega</option><option value="retiro" ${pkKind==='retiro'?'selected':''}>📥 Retiro / levantar algo</option></select>
